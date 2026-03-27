@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+.env
+.env.local
+.git/
+.pytest_cache/
+htmlcov/
+.coverage
+uploads/
+logs/
+*.session.json
+playwright-report/
+test-results/
+README.md

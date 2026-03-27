@@ -178,6 +178,17 @@ cython_debug/
 # Abstra
 # Abstra is an AI-powered process automation framework.
 # Ignore directories containing user credentials, local state, and settings.
+
+# JobSeeker Genie - project specific
+uploads/
+tmp/
+logs/
+.streamlit/secrets.toml
+playwright-report/
+test-results/
+playwright/.auth/
+*.session.json
+
 # Learn more at https://abstra.io/docs
 .abstra/
 

@@ -1,0 +1,26 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: jobseeker-genie:latest
+    container_name: jobseeker-genie
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    env_file:
+      - .env
+    volumes:
+      # Persist uploaded resumes between container restarts
+      - ./uploads:/app/uploads
+      # Persist debug logs
+      - ./logs:/app/logs
+    environment:
+      # Override to false inside Docker since the browser runs headless
+      PLAYWRIGHT_HEADLESS: "true"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/_stcore/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
