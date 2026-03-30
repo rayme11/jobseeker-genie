@@ -7,7 +7,7 @@ Run with:
 
 import streamlit as st
 
-from app.ui.pages import dashboard, jobs, resume, settings
+from app.ui.pages import cover_letter, dashboard, job_review, jobs, resume, settings
 
 st.set_page_config(
     page_title="JobSeeker Genie",
@@ -24,18 +24,22 @@ def main() -> None:
         st.divider()
         page = st.radio(
             "Navigate",
-            options=["Dashboard", "Resume", "Job Search", "Settings"],
+            options=["Dashboard", "Resume", "Cover Letter", "Job Search", "Job Review", "Settings"],
             label_visibility="collapsed",
         )
         st.divider()
-        st.caption("v0.1.0 — Phase 1")
+        st.caption("v0.2.0 — Learning Phase")
 
     if page == "Dashboard":
         dashboard.render()
     elif page == "Resume":
         resume.render()
+    elif page == "Cover Letter":
+        cover_letter.render()
     elif page == "Job Search":
         jobs.render()
+    elif page == "Job Review":
+        job_review.render()
     elif page == "Settings":
         settings.render()
 

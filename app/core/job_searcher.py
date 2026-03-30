@@ -1,8 +1,18 @@
 """
 app/core/job_searcher.py — Orchestrates job searches across all configured platforms.
 
-Each platform bot is imported lazily so missing Playwright installs won't crash
-the whole app at startup.
+Two-phase workflow:
+  1. discover_jobs() — scrape listings without applying (Learning Phase).
+                       Results go to the Job Review page for human approval.
+  2. apply_approved_jobs() — apply only to jobs the user has approved.
+
+run_job_search() runs both phases in one call (legacy / auto-approve mode).
+
+Platform extensibility
+----------------------
+This module is platform-agnostic.  It delegates to whichever bots are
+registered in  app.automation.registry.  To add a new job site, create a
+new bot module — no changes here are required.
 """
 
 import logging
@@ -10,6 +20,14 @@ from dataclasses import dataclass, field
 from typing import Any
 
 logger = logging.getLogger(__name__)
+
+# Review status values stored on each JobResult
+REVIEW_PENDING = "pending"
+REVIEW_APPROVED = "approved"
+REVIEW_REJECTED = "rejected"
+
+# Default set of platforms to search (must match PLATFORM_NAME on each bot)
+DEFAULT_PLATFORMS = ["linkedin", "dice"]
 
 
 @dataclass
@@ -20,9 +38,27 @@ class JobSearchConfig:
     location: str = ""
     keywords: list[str] = field(default_factory=list)
     experience_level: str = "Any"
-    use_linkedin: bool = True
-    use_dice: bool = True
+    # Which platforms to search — any PLATFORM_NAME registered in the registry.
+    # Replaces the old use_linkedin / use_dice booleans.
+    enabled_platforms: list[str] = field(default_factory=lambda: list(DEFAULT_PLATFORMS))
+    # Per-platform credentials: {"linkedin": {"email": "...", "password": "..."}, ...}
+    # When empty the bot falls back to environment variables.
+    platform_credentials: dict[str, dict[str, str]] = field(default_factory=dict)
     resume_data: dict[str, Any] = field(default_factory=dict)
+    # Natural-language search intent (free text entered by the user)
+    search_intent: str = ""
+    # Cover letter fields
+    cover_letter_text: str = ""
+    cover_letter_enabled: bool = False
+
+    # ── Backward-compat properties (used by older callers) ───────────────────
+    @property
+    def use_linkedin(self) -> bool:
+        return "linkedin" in self.enabled_platforms
+
+    @property
+    def use_dice(self) -> bool:
+        return "dice" in self.enabled_platforms
 
 
 @dataclass
@@ -34,43 +70,103 @@ class JobResult:
     location: str
     url: str
     platform: str
+    description: str = ""                              # full job description text
     applied: bool = False
+    cover_letter_submitted: bool = False
     error: str = ""
+    # Learning Phase fields
+    review_status: str = REVIEW_PENDING                # pending | approved | rejected
+    match_score: int = 0                               # 0-100 AI relevance score
+    match_reasoning: str = ""                          # plain-english explanation
+
+
+def _run_on_platform(
+    platform: str,
+    config: JobSearchConfig,
+    mode: str,          # "discover" | "search"
+) -> list[JobResult]:
+    """Instantiate the registered bot for *platform* and run discover or search."""
+    from app.automation.registry import get_bot_class
+
+    bot_class = get_bot_class(platform)
+    if bot_class is None:
+        logger.warning("No bot registered for platform '%s' — skipping.", platform)
+        return []
+
+    credentials = config.platform_credentials.get(platform)
+    with bot_class(credentials=credentials) as bot:
+        bot.login()
+        if mode == "discover":
+            return bot.discover_jobs(config)
+        return bot.search_jobs(config)
+
+
+def discover_jobs(config: JobSearchConfig) -> list[JobResult]:
+    """Scrape job listings from all enabled platforms WITHOUT applying.
+
+    Returns a list of JobResult objects populated with title, company,
+    location, URL, and description.  No application is submitted.
+    Results should be surfaced on the Job Review page for human approval.
+    """
+    results: list[JobResult] = []
+    for platform in config.enabled_platforms:
+        try:
+            jobs = _run_on_platform(platform, config, mode="discover")
+            results.extend(jobs)
+            logger.info("%s discover: found %d jobs", platform, len(jobs))
+        except Exception as exc:
+            logger.error("%s discover failed: %s", platform, exc)
+    return results
+
+
+def apply_approved_jobs(
+    results: list[JobResult], config: JobSearchConfig
+) -> list[JobResult]:
+    """Apply to jobs that have been marked as 'approved' in the review step.
+
+    Mutates each approved JobResult in place, setting applied=True on success.
+    Returns the full updated list.
+    """
+    from app.automation.registry import get_bot_class
+    import time
+
+    approved = [r for r in results if r.review_status == REVIEW_APPROVED]
+    logger.info("Applying to %d approved job(s).", len(approved))
+
+    for job in approved:
+        platform = job.platform.lower()
+        bot_class = get_bot_class(platform)
+        if bot_class is None:
+            logger.warning("No bot registered for platform '%s' — skipping apply.", platform)
+            job.error = f"No bot registered for platform '{platform}'"
+            continue
+
+        credentials = config.platform_credentials.get(platform)
+        try:
+            with bot_class(credentials=credentials) as bot:
+                bot.login()
+                applied, cl = bot.apply_to_url(job.url, config)
+                job.applied = applied
+                job.cover_letter_submitted = cl
+        except Exception as exc:
+            logger.error("Failed to apply to %s @ %s: %s", job.title, job.company, exc)
+            job.error = str(exc)
+
+    return results
 
 
 def run_job_search(config: JobSearchConfig) -> list[JobResult]:
-    """Run a full job search cycle across all enabled platforms.
+    """One-shot: discover then immediately apply to all found jobs.
 
-    Args:
-        config: Search parameters.
-
-    Returns:
-        List of JobResult objects discovered and acted upon.
+    Used by the scheduler in auto-approve mode.  For human-in-the-loop
+    workflows use discover_jobs() + apply_approved_jobs() instead.
     """
     results: list[JobResult] = []
-
-    if config.use_linkedin:
+    for platform in config.enabled_platforms:
         try:
-            from app.automation.linkedin_bot import LinkedInBot
-
-            with LinkedInBot() as bot:
-                bot.login()
-                jobs = bot.search_jobs(config)
-                results.extend(jobs)
-                logger.info("LinkedIn: found %d jobs", len(jobs))
+            jobs = _run_on_platform(platform, config, mode="search")
+            results.extend(jobs)
+            logger.info("%s search: found %d jobs", platform, len(jobs))
         except Exception as exc:
-            logger.error("LinkedIn search failed: %s", exc)
-
-    if config.use_dice:
-        try:
-            from app.automation.dice_bot import DiceBot
-
-            with DiceBot() as bot:
-                bot.login()
-                jobs = bot.search_jobs(config)
-                results.extend(jobs)
-                logger.info("Dice: found %d jobs", len(jobs))
-        except Exception as exc:
-            logger.error("Dice search failed: %s", exc)
-
+            logger.error("%s search failed: %s", platform, exc)
     return results

@@ -1,0 +1,33 @@
+# Template: Technical
+# Tone: Precise, skills-forward, problem-solution oriented
+# Best for: Engineering, software development, data science, DevOps, cybersecurity
+
+[OPENING]
+Lead with a specific technical skill or project that directly matches the job requirements.
+Skip generic phrases. Be concrete from the first sentence.
+
+Example:
+"Your {position} posting caught my attention because of its focus on {technology_or_domain}.
+As a {title} with hands-on experience in {key_skill_1} and {key_skill_2},
+I have built production systems that closely mirror what your team is working on."
+
+[BODY]
+Describe 1–2 technical projects or accomplishments in clear, factual terms.
+Use the same terminology as the job description.
+Emphasize scale, impact, and how you solved hard problems.
+
+Example:
+"At {previous_company}, I designed and deployed {system_or_feature}, reducing {metric} by {amount}.
+I led a team of {N} engineers using {methodology}, integrating {tech_stack}.
+This maps directly to your requirement for {requirement} and my passion for {domain}."
+
+[CLOSING]
+Offer to share code, portfolio, or technical deliverables. State clear next-step intent.
+
+Example:
+"I would enjoy the opportunity to walk through my technical background with your engineering team.
+My GitHub and portfolio are available at {link} if you would like to review my work beforehand.
+I look forward to learning more about the challenges your team is tackling.
+
+Best regards,
+{candidate_name}"

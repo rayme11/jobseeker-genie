@@ -1,0 +1,361 @@
+"""
+app/ui/pages/job_review.py — Human-in-the-loop job validation + feedback page.
+
+Workflow
+--------
+1. "Discovered Jobs" tab — review each job the bot found.
+   • AI match score badge (green / yellow / red)
+   • One-click Approve / Reject
+   • Reject triggers a feedback panel:
+       - Category checkboxes (predefined mismatch reasons)
+       - Free-text natural language explanation
+   • Feedback is persisted to SQLite and used to improve future scoring.
+
+2. "Apply Queue" tab — approved jobs waiting to be applied to.
+   • "Apply to All Approved" button sends the bot out.
+
+3. "Feedback History" tab — full view of every rejection reason recorded so far.
+   Shows learning signals (aggregated patterns) at the top.
+"""
+
+from __future__ import annotations
+
+import streamlit as st
+
+from app.db.repository import (
+    MISMATCH_CATEGORIES,
+    get_all_feedback,
+    get_all_jobs,
+    get_feedback_for_job,
+    get_learning_context,
+    get_rejection_patterns,
+    save_feedback,
+    update_job_review,
+)
+from app.core.job_searcher import REVIEW_APPROVED, REVIEW_PENDING, REVIEW_REJECTED
+
+
+# ── Score badge colours ───────────────────────────────────────────────────────
+
+def _score_badge(score: int) -> str:
+    if score >= 75:
+        return f":green[**{score}/100**]"
+    if score >= 50:
+        return f":orange[**{score}/100**]"
+    return f":red[**{score}/100**]"
+
+
+def _status_chip(status: str) -> str:
+    return {
+        REVIEW_PENDING: "⬜ Pending",
+        REVIEW_APPROVED: "✅ Approved",
+        REVIEW_REJECTED: "❌ Rejected",
+    }.get(status, status)
+
+
+# ── Feedback panel (shown inline when a job is rejected) ─────────────────────
+
+def _feedback_panel(job_id: int, job_title: str, company: str) -> None:
+    """Render the mismatch feedback form for a single job."""
+    with st.form(key=f"feedback_{job_id}", clear_on_submit=True):
+        st.markdown(f"**Why doesn't _{job_title}_ at _{company}_ match?**")
+        st.caption("Select all that apply, then add your own explanation.")
+
+        selected_cats = st.multiselect(
+            "Mismatch categories",
+            options=MISMATCH_CATEGORIES,
+            key=f"cats_{job_id}",
+        )
+
+        free_text = st.text_area(
+            "Tell the app in your own words (optional)",
+            placeholder=(
+                "e.g. 'This role is individual contributor, I need a people-manager position' "
+                "or 'Company requires on-site in Dallas, I only want remote'"
+            ),
+            height=90,
+            key=f"ft_{job_id}",
+        )
+
+        col_save, col_cancel = st.columns(2)
+        save_clicked = col_save.form_submit_button(
+            "💾 Save Feedback", use_container_width=True, type="primary"
+        )
+        col_cancel.form_submit_button(
+            "Cancel", use_container_width=True
+        )
+
+    if save_clicked:
+        if not selected_cats and not free_text.strip():
+            st.warning("Please select at least one category or enter an explanation.")
+        else:
+            save_feedback(job_id, selected_cats, free_text, sentiment="negative")
+            st.session_state.pop(f"show_feedback_{job_id}", None)
+            st.success("Feedback saved — the app will learn from this!")
+            st.rerun()
+
+
+# ── Discovered jobs tab ───────────────────────────────────────────────────────
+
+def _render_discovered(jobs: list[dict], filter_status: str, min_score: int) -> None:
+    filtered = [
+        j for j in jobs
+        if (filter_status == "All" or j["review_status"] == filter_status)
+        and j["match_score"] >= min_score
+    ]
+
+    if not filtered:
+        st.info("No jobs match the current filters.")
+        return
+
+    for job in filtered:
+        job_id: int = job["id"]
+
+        with st.container(border=True):
+            col_title, col_score, col_status, col_actions = st.columns(
+                [4, 1.5, 1.5, 3], vertical_alignment="center"
+            )
+
+            col_title.markdown(
+                f"**[{job['title']}]({job['url'] or '#'})** — {job['company']}\n\n"
+                f"📍 {job['location'] or 'N/A'} &nbsp;|&nbsp; 🏢 {job['platform']}"
+            )
+            col_score.markdown(_score_badge(job["match_score"]))
+            col_status.markdown(_status_chip(job["review_status"]))
+
+            with col_actions:
+                btn_col1, btn_col2, btn_col3 = st.columns(3)
+
+                # Approve
+                if btn_col1.button("✅", key=f"approve_{job_id}", help="Approve this job"):
+                    update_job_review(job_id, REVIEW_APPROVED)
+                    st.session_state.pop(f"show_feedback_{job_id}", None)
+                    st.rerun()
+
+                # Reject + feedback
+                if btn_col2.button("❌", key=f"reject_{job_id}", help="Reject + give feedback"):
+                    update_job_review(job_id, REVIEW_REJECTED)
+                    st.session_state[f"show_feedback_{job_id}"] = True
+                    st.rerun()
+
+                # Expand description
+                if btn_col3.button("📄", key=f"desc_{job_id}", help="View description"):
+                    key = f"show_desc_{job_id}"
+                    st.session_state[key] = not st.session_state.get(key, False)
+
+            # Description expander
+            if st.session_state.get(f"show_desc_{job_id}"):
+                desc = job.get("description") or "No description available."
+                with st.expander("Job Description", expanded=True):
+                    st.markdown(desc[:3000])
+                    if job.get("match_reasoning"):
+                        st.info(f"**AI Reasoning:** {job['match_reasoning']}")
+
+            # Existing feedback for this job
+            prior = get_feedback_for_job(job_id)
+            if prior:
+                latest = prior[0]
+                cats = ", ".join(latest["categories"]) if latest["categories"] else "—"
+                st.caption(f"💬 Feedback: {cats}" + (f" | {latest['free_text'][:80]}" if latest["free_text"] else ""))
+
+            # Inline feedback form (shown after rejection or on demand)
+            if st.session_state.get(f"show_feedback_{job_id}"):
+                _feedback_panel(job_id, job["title"], job["company"])
+
+
+# ── Apply queue tab ───────────────────────────────────────────────────────────
+
+def _render_apply_queue(jobs: list[dict]) -> None:
+    approved = [j for j in jobs if j["review_status"] == REVIEW_APPROVED and not j["applied"]]
+    already_applied = [j for j in jobs if j["applied"]]
+
+    if not approved:
+        st.info("No approved jobs waiting to be applied to.")
+    else:
+        st.metric("Jobs ready to apply", len(approved))
+        for job in approved:
+            st.markdown(
+                f"- **[{job['title']}]({job['url'] or '#'})** — {job['company']} "
+                f"({job['platform']}) — {_score_badge(job['match_score'])}"
+            )
+
+        if st.button(
+            f"🚀 Apply to {len(approved)} Approved Job(s)",
+            type="primary",
+            use_container_width=True,
+        ):
+            _run_apply(approved)
+
+    if already_applied:
+        st.divider()
+        st.subheader(f"Applied ({len(already_applied)})")
+        for job in already_applied:
+            cl_icon = "✉️" if job["cover_letter_submitted"] else ""
+            st.markdown(
+                f"- ✅ **{job['title']}** — {job['company']} {cl_icon} "
+                f"| applied: {job['applied_at'] or 'unknown'}"
+            )
+
+
+def _run_apply(approved_jobs: list[dict]) -> None:
+    """Kick off apply_approved_jobs() for DB-stored approved jobs."""
+    from app.core.job_searcher import JobResult, apply_approved_jobs
+    from app.db.repository import mark_job_applied
+
+    config = _build_config()
+
+    # Reconstruct minimal JobResult list from DB rows
+    results = [
+        JobResult(
+            title=j["title"],
+            company=j["company"],
+            location=j["location"] or "",
+            url=j["url"] or "",
+            platform=j["platform"],
+            description=j["description"] or "",
+            review_status=REVIEW_APPROVED,
+        )
+        for j in approved_jobs
+    ]
+
+    with st.spinner("Applying to approved jobs…"):
+        updated = apply_approved_jobs(results, config)
+
+    for job_result, db_row in zip(updated, approved_jobs):
+        if job_result.applied:
+            mark_job_applied(db_row["id"], job_result.cover_letter_submitted)
+
+    applied_count = sum(1 for r in updated if r.applied)
+    st.success(f"Applied to {applied_count} / {len(updated)} job(s).")
+    st.rerun()
+
+
+# ── Feedback history tab ──────────────────────────────────────────────────────
+
+def _render_history() -> None:
+    # Learning signals summary
+    patterns = get_rejection_patterns()
+    if patterns:
+        st.subheader("📊 What the App Has Learned")
+        st.caption(
+            "These patterns are automatically injected into the AI scoring prompt "
+            "to improve future job matching."
+        )
+        for p in patterns[:10]:
+            freq = p["frequency"]
+            bar_len = min(int(freq * 10), 100)
+            st.markdown(
+                f"**{p['description']}** — flagged {freq}x  \n"
+                f"`{'█' * max(bar_len // 10, 1)}{'░' * (10 - max(bar_len // 10, 1))}`"
+            )
+    else:
+        st.info("No rejection patterns recorded yet. Reject some jobs with feedback to start learning!")
+
+    st.divider()
+
+    # Raw feedback history
+    history = get_all_feedback(limit=100)
+    if not history:
+        st.caption("No feedback has been recorded yet.")
+        return
+
+    st.subheader(f"Feedback History ({len(history)} entries)")
+    for f in history:
+        cats = ", ".join(f["categories"]) if f["categories"] else "No categories"
+        st.markdown(
+            f"**{f['title']}** @ {f['company']} ({f['platform']})  \n"
+            f"📂 _{cats}_  \n"
+            + (f"💬 {f['free_text']}" if f.get("free_text") else "")
+            + f"  \n<small>{f['created_at']}</small>",
+            unsafe_allow_html=True,
+        )
+
+
+# ── Helper: build JobSearchConfig from session state ─────────────────────────
+
+def _build_config():
+    from app.config import settings
+    from app.core.job_searcher import JobSearchConfig
+
+    return JobSearchConfig(
+        job_title=st.session_state.get("job_title", ""),
+        location=st.session_state.get("job_location", ""),
+        keywords=st.session_state.get("job_keywords", []),
+        experience_level=st.session_state.get("job_experience", "Any"),
+        use_linkedin=st.session_state.get("use_linkedin", True),
+        use_dice=st.session_state.get("use_dice", True),
+        resume_data=st.session_state.get("resume_data", {}),
+        search_intent=st.session_state.get("search_intent", ""),
+        cover_letter_enabled=st.session_state.get("cover_letter_active", False),
+        cover_letter_text=st.session_state.get("cover_letter_text", ""),
+    )
+
+
+# ── Main render ───────────────────────────────────────────────────────────────
+
+def render() -> None:
+    st.header("🔎 Job Review")
+    st.markdown(
+        "Review the jobs the bot discovered. **Approve** the ones you want it to apply to, "
+        "**Reject** the mismatches and tell the app *why* — it will learn over time."
+    )
+
+    # Load jobs from DB (always up-to-date, survives page reloads)
+    jobs = get_all_jobs(limit=200)
+
+    # ── Stats bar ──────────────────────────────────────────────────────────────
+    total = len(jobs)
+    pending = sum(1 for j in jobs if j["review_status"] == REVIEW_PENDING)
+    approved = sum(1 for j in jobs if j["review_status"] == REVIEW_APPROVED)
+    rejected = sum(1 for j in jobs if j["review_status"] == REVIEW_REJECTED)
+    applied = sum(1 for j in jobs if j["applied"])
+
+    m1, m2, m3, m4, m5 = st.columns(5)
+    m1.metric("Total Found", total)
+    m2.metric("Pending Review", pending)
+    m3.metric("Approved", approved)
+    m4.metric("Rejected", rejected)
+    m5.metric("Applied", applied)
+
+    st.divider()
+
+    # ── Learning context notice ────────────────────────────────────────────────
+    lc = get_learning_context()
+    if lc:
+        with st.expander("🧠 Active Learning Context (injected into AI scoring)", expanded=False):
+            st.code(lc, language="")
+
+    # ── Tabs ──────────────────────────────────────────────────────────────────
+    tab_discover, tab_queue, tab_history = st.tabs(
+        ["🔍 Discovered Jobs", "🚀 Apply Queue", "📚 Feedback History"]
+    )
+
+    with tab_discover:
+        if not jobs:
+            st.info(
+                "No jobs discovered yet. Go to **Job Search** and click "
+                "**Discover Jobs (Preview)** to start."
+            )
+        else:
+            col_f1, col_f2 = st.columns([2, 2])
+            with col_f1:
+                filter_status = st.selectbox(
+                    "Filter by status",
+                    ["All", "Pending", "Approved", "Rejected"],
+                )
+            with col_f2:
+                min_score = st.slider("Minimum match score", 0, 100, 0, 5)
+
+            status_map = {
+                "All": "All",
+                "Pending": REVIEW_PENDING,
+                "Approved": REVIEW_APPROVED,
+                "Rejected": REVIEW_REJECTED,
+            }
+            _render_discovered(jobs, status_map[filter_status], min_score)
+
+    with tab_queue:
+        _render_apply_queue(jobs)
+
+    with tab_history:
+        _render_history()

@@ -1,0 +1,33 @@
+# Template: Creative
+# Tone: Conversational, story-driven, personality-forward
+# Best for: Marketing, design, UX, content creation, startups, media
+
+[OPENING]
+Open with a compelling hook — a short story, a bold statement, or a unique insight
+about the company or role. Avoid "I am writing to apply for…" entirely.
+
+Example:
+"When I first saw {company}'s work on {project_or_campaign}, I immediately thought:
+this is the kind of creative challenge I want to be part of.
+As a {title} who has spent {X} years helping brands tell stories that move people,
+I believe my experience is a natural fit for your {position} opening."
+
+[BODY]
+Tell a brief story about a project that demonstrates your creative process and results.
+Make it personal and specific. Let your voice come through.
+
+Example:
+"One project I'm particularly proud of: at {previous_company}, I {creative_achievement}.
+The result? {quantified_outcome}. What made it work was {key_insight_or_approach} —
+exactly the kind of thinking I would bring to the {position} role."
+
+[CLOSING]
+Express genuine excitement and invite conversation — not just an interview, but a dialogue.
+
+Example:
+"I'd love to explore how my perspective could contribute to what {company} is building.
+I've attached my portfolio and resume, and would welcome a conversation at your convenience.
+Thank you for taking the time to read this — and for the inspiring work your team puts out.
+
+Warmly,
+{candidate_name}"

@@ -4,8 +4,20 @@ app/automation/base_bot.py — Abstract base class for all site-specific bots.
 All bots share:
   - A Playwright browser/page lifecycle (context manager)
   - A common login() interface
-  - A search_jobs() interface that returns JobResult objects
+  - search_jobs() / discover_jobs() interfaces returning JobResult objects
+  - apply_to_url() for applying to a single pre-navigated job URL
   - Safe screenshot & logging helpers
+
+Plugin contract
+---------------
+Every concrete bot must define four class attributes:
+
+  PLATFORM_NAME      : str        # lowercase slug  e.g. "indeed"
+  PLATFORM_LABEL     : str        # display name    e.g. "Indeed"
+  PLATFORM_URL       : str        # home URL        e.g. "https://indeed.com"
+  CREDENTIAL_FIELDS  : list[dict] # [{"key": "email", "label": "Email", "type": "text"}, ...]
+
+And call  registry.register(YourBotClass)  at the bottom of the module.
 """
 
 import logging
@@ -25,7 +37,23 @@ logger = logging.getLogger(__name__)
 class BaseBot(ABC):
     """Base class for all Playwright-driven job site bots."""
 
-    def __init__(self) -> None:
+    # ── Plugin contract (must be set by every subclass) ───────────────────────
+    PLATFORM_NAME: str = ""          # lowercase slug used as registry key
+    PLATFORM_LABEL: str = ""         # human-readable display name
+    PLATFORM_URL: str = ""           # site home URL
+    CREDENTIAL_FIELDS: list[dict] = []  # [{"key": str, "label": str, "type": "text"|"password"}]
+
+    def __init__(self, credentials: dict[str, str] | None = None) -> None:
+        """Create a bot instance.
+
+        Args:
+            credentials: Optional dict of credential values keyed by the
+                         field "key" from CREDENTIAL_FIELDS, e.g.
+                         {"email": "user@example.com", "password": "secret"}.
+                         When None, each bot falls back to environment variables
+                         in the pattern  {PLATFORM_NAME.upper()}_{KEY.upper()}.
+        """
+        self._credentials: dict[str, str] = credentials or {}
         self._playwright: Playwright | None = None
         self._browser: Browser | None = None
         self._context: BrowserContext | None = None
@@ -75,6 +103,25 @@ class BaseBot(ABC):
         Returns a list of JobResult objects (applied or not).
         """
 
+    @abstractmethod
+    def discover_jobs(self, config: "JobSearchConfig") -> list["JobResult"]:
+        """Scrape job listings WITHOUT applying.
+
+        Navigates search results, collects title/company/location/description/URL
+        and returns a list of JobResult objects with review_status=PENDING.
+        No application form is submitted.
+        """
+
+    @abstractmethod
+    def apply_to_url(
+        self, url: str, config: "JobSearchConfig"
+    ) -> tuple[bool, bool]:
+        """Navigate to a job URL and apply.
+
+        Returns:
+            (applied: bool, cover_letter_submitted: bool)
+        """
+
     # ── Shared helpers ────────────────────────────────────────────────────────
 
     def _safe_click(self, selector: str, timeout: int = 5000) -> bool:
@@ -103,3 +150,44 @@ class BaseBot(ABC):
             path = f"logs/{name}.png"
             self.page.screenshot(path=path)
             logger.debug("Screenshot saved: %s", path)
+
+    def _try_fill_cover_letter(self, cover_letter_text: str) -> bool:
+        """
+        Attempt to find and fill a cover letter textarea on the current page.
+
+        Tries a prioritised list of CSS selectors that commonly appear on job
+        application forms (LinkedIn Easy Apply, Dice, Greenhouse, Lever, etc.).
+        Returns True if a field was found and filled, False otherwise.
+        """
+        if not cover_letter_text or not self.page:
+            return False
+
+        # Selectors ordered from most-specific to least-specific
+        selectors = [
+            "textarea[name*='cover']",
+            "textarea[id*='cover']",
+            "textarea[placeholder*='cover letter' i]",
+            "textarea[aria-label*='cover letter' i]",
+            "textarea[name*='letter']",
+            "textarea[id*='letter']",
+            "[data-testid*='cover-letter'] textarea",
+            "[data-test*='cover-letter'] textarea",
+            ".cover-letter textarea",
+            "#cover-letter textarea",
+            # Greenhouse / Lever generic message boxes
+            "textarea[name='job_application[cover_letter_text]']",
+            "textarea[id='cover_letter']",
+        ]
+
+        for selector in selectors:
+            try:
+                el = self.page.query_selector(selector)
+                if el and el.is_visible():
+                    el.fill(cover_letter_text)
+                    logger.info("Cover letter filled using selector: %s", selector)
+                    return True
+            except Exception:
+                continue
+
+        logger.debug("No cover letter field found on this page.")
+        return False

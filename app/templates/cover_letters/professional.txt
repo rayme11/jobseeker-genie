@@ -1,0 +1,34 @@
+# Template: Professional
+# Tone: Formal, polished, business-standard
+# Best for: Corporate roles, finance, consulting, legal, healthcare
+
+[OPENING]
+Express sincere interest in the specific role and company. Mention where you found the posting.
+Lead with your strongest credential or years of experience. Keep it to 2–3 sentences.
+
+Example:
+"I am writing to express my strong interest in the {position} role at {company}.
+With {X} years of professional experience in {field}, I have developed a proven track record
+of delivering results that align closely with the goals outlined in your job description."
+
+[BODY]
+Highlight 2–3 concrete achievements directly relevant to the job requirements.
+Use specific metrics wherever possible (percentages, dollar amounts, team sizes).
+Draw a direct line from your experience to what the company needs.
+
+Example:
+"In my previous role at {previous_company}, I {achievement_1}.
+This experience directly supports your requirement for {requirement_1}.
+Additionally, I {achievement_2}, which demonstrates my ability to {competency}."
+
+[CLOSING]
+Express enthusiasm, confidence, and a clear call to action.
+Thank the reader, mention availability for an interview, and sign professionally.
+
+Example:
+"I am excited by the opportunity to contribute to {company} and am confident that
+my background makes me an excellent fit for this team. I would welcome the chance
+to discuss how my experience aligns with your needs. Thank you for your time and consideration.
+
+Sincerely,
+{candidate_name}"

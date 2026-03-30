@@ -1,0 +1,33 @@
+# Template: Executive
+# Tone: Strategic, leadership-first, high-level vision
+# Best for: Director, VP, C-suite, Senior Manager, Program/Product Leadership roles
+
+[OPENING]
+Lead with leadership scope, not tasks. Mention the scale of organizations or budgets you've managed.
+Reference a strategic alignment between the company's goals and your executive background.
+
+Example:
+"Having led {function} across organizations of {N}+ employees and managed P&L responsibility
+of ${amount}, I was drawn to the {position} opportunity at {company} by your stated focus
+on {strategic_initiative}. My career has been built on delivering exactly that kind of transformation."
+
+[BODY]
+Describe one or two high-level strategic wins — turnarounds, scaling efforts, M&A, or culture shifts.
+Emphasize leadership, stakeholder management, and measurable business impact.
+
+Example:
+"At {previous_company}, I {strategic_achievement_1}, resulting in {business_outcome_1}.
+I also {strategic_achievement_2}, partnering with the board and executive team to {outcome_2}.
+These initiatives required the same combination of vision, execution, and cross-functional leadership
+that the {position} role demands."
+
+[CLOSING]
+Convey executive confidence without arrogance. Signal readiness for a peer-level conversation.
+
+Example:
+"I would welcome an executive conversation to explore how my leadership experience
+can accelerate {company}'s next chapter. I am available at your convenience and look forward
+to connecting.
+
+Respectfully,
+{candidate_name}"

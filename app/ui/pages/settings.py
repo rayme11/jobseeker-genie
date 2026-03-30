@@ -4,6 +4,9 @@ app/ui/pages/settings.py — App & credential settings page.
 Credentials are NOT stored in session state as plain text across restarts.
 They are read from the environment / .env file at startup.
 This page lets users verify and (in dev mode) override them for the session.
+
+Platform sections are rendered dynamically from the bot registry — adding a
+new job site bot automatically adds its credential section here.
 """
 
 import streamlit as st
@@ -42,43 +45,65 @@ def render() -> None:
             st.session_state["openai_model"] = openai_model
             st.success("✅ OpenAI settings saved for this session.")
 
-    # ── LinkedIn ─────────────────────────────────────────────────────────────
-    with st.expander("💼 LinkedIn"):
-        col1, col2 = st.columns(2)
-        with col1:
-            li_email = st.text_input(
-                "LinkedIn Email",
-                value=st.session_state.get("linkedin_email", settings.linkedin_email),
-            )
-        with col2:
-            li_pw = st.text_input(
-                "LinkedIn Password",
-                value=st.session_state.get("linkedin_password", ""),
-                type="password",
-            )
-        if st.button("Save LinkedIn Credentials"):
-            st.session_state["linkedin_email"] = li_email
-            st.session_state["linkedin_password"] = li_pw
-            st.success("✅ LinkedIn credentials saved for this session.")
+    # ── Platform credentials (dynamic — driven by the bot registry) ───────────
+    st.subheader("🌐 Job Site Credentials")
+    st.caption(
+        "Each registered job site appears below. "
+        "Adding a new bot module automatically adds its section here."
+    )
 
-    # ── Dice ─────────────────────────────────────────────────────────────────
-    with st.expander("🎲 Dice"):
-        col3, col4 = st.columns(2)
-        with col3:
-            dice_email = st.text_input(
-                "Dice Email",
-                value=st.session_state.get("dice_email", settings.dice_email),
+    from app.automation.registry import registered_platforms
+    from app.db.repository import sync_platforms, get_all_platforms, set_platform_enabled
+
+    platforms = registered_platforms()
+
+    # Ensure the DB is in sync with currently registered bots
+    sync_platforms(platforms)
+    db_platforms = {p["name"]: p for p in get_all_platforms()}
+
+    for platform in platforms:
+        pname = platform["name"]
+        plabel = platform["label"]
+        purl = platform["url"]
+        db_row = db_platforms.get(pname, {})
+
+        with st.expander(f"{'✅' if db_row.get('enabled', 1) else '⏸️'} {plabel}"):
+            # Enable / disable toggle
+            currently_enabled = bool(db_row.get("enabled", 1))
+            new_enabled = st.toggle(
+                f"Enable {plabel}",
+                value=currently_enabled,
+                key=f"toggle_{pname}",
             )
-        with col4:
-            dice_pw = st.text_input(
-                "Dice Password",
-                value=st.session_state.get("dice_password", ""),
-                type="password",
-            )
-        if st.button("Save Dice Credentials"):
-            st.session_state["dice_email"] = dice_email
-            st.session_state["dice_password"] = dice_pw
-            st.success("✅ Dice credentials saved for this session.")
+            if new_enabled != currently_enabled:
+                set_platform_enabled(pname, new_enabled)
+                st.rerun()
+
+            st.caption(f"🔗 {purl}")
+            st.markdown("**Credentials** (leave blank to use environment variables)")
+
+            field_values: dict[str, str] = {}
+            for cf in platform["credential_fields"]:
+                fkey = cf["key"]
+                session_key = f"{pname}_{fkey}"
+                env_key = f"{pname.upper()}_{fkey.upper()}"
+                # Priority: session state > env var
+                import os
+                default_val = st.session_state.get(
+                    session_key, os.environ.get(env_key, "")
+                )
+                field_values[fkey] = st.text_input(
+                    cf["label"],
+                    value=default_val,
+                    type=cf.get("type", "text"),   # type: ignore[arg-type]
+                    key=f"field_{pname}_{fkey}",
+                    help=f"Environment variable: {env_key}",
+                )
+
+            if st.button(f"Save {plabel} Credentials", key=f"save_{pname}"):
+                for fkey, val in field_values.items():
+                    st.session_state[f"{pname}_{fkey}"] = val
+                st.success(f"✅ {plabel} credentials saved for this session.")
 
     # ── Playwright ───────────────────────────────────────────────────────────
     with st.expander("🎭 Playwright / Browser"):
