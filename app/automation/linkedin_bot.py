@@ -14,6 +14,7 @@ Cover letter support:
 
 import logging
 import time
+from urllib.parse import parse_qs, urlparse
 
 from app.automation.base_bot import BaseBot
 from app.config import settings as _settings
@@ -35,6 +36,93 @@ class LinkedInBot(BaseBot):
         {"key": "email",    "label": "Email",    "type": "text"},
         {"key": "password", "label": "Password", "type": "password"},
     ]
+
+    def _dump_dom_snapshot(self, name: str) -> None:
+        """Save the current page DOM and a compact human-readable summary."""
+        assert self.page
+        import os
+
+        os.makedirs("logs", exist_ok=True)
+        html = self.page.content()
+        path = f"logs/{name}.html"
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(html)
+
+        summary = self.page.evaluate(
+            """() => {
+                const applySpan = [...document.querySelectorAll('span')]
+                    .find(el => el.innerText && el.innerText.trim() === 'Easy Apply');
+                const applyButton =
+                    applySpan?.closest('button, a') ||
+                    document.getElementById('jobs-apply-button-id') ||
+                    document.querySelector('button.jobs-apply-button') ||
+                    document.querySelector('a[aria-label*="Easy Apply"]') ||
+                    document.querySelector('button[data-live-test-job-apply-button]') ||
+                    [...document.querySelectorAll('button, a')]
+                        .find(b => (b.getAttribute('aria-label') || '').includes('Easy Apply'));
+
+                const buttons = [...document.querySelectorAll('button, a')]
+                    .map((b, index) => ({
+                        index,
+                        tagName: b.tagName,
+                        text: (b.innerText || '').trim(),
+                        ariaLabel: b.getAttribute('aria-label') || '',
+                        id: b.id || '',
+                        className: b.className || '',
+                        href: b.getAttribute('href') || '',
+                        disabled: !!b.disabled,
+                    }))
+                    .filter(b => b.text || b.ariaLabel)
+                    .slice(0, 25);
+
+                return {
+                    url: window.location.href,
+                    title: document.title,
+                    hasApplyId: !!document.getElementById('jobs-apply-button-id'),
+                    hasEasyApplyText: document.body.innerText.includes('Easy Apply'),
+                    applyButtonHtml: applyButton ? applyButton.outerHTML : null,
+                    buttons,
+                };
+            }"""
+        )
+
+        summary_path = f"logs/{name}_summary.txt"
+        with open(summary_path, "w", encoding="utf-8") as fh:
+            fh.write(f"URL: {summary['url']}\n")
+            fh.write(f"Title: {summary['title']}\n")
+            fh.write(f"Has jobs-apply-button-id: {summary['hasApplyId']}\n")
+            fh.write(f"Has Easy Apply text: {summary['hasEasyApplyText']}\n\n")
+            fh.write("Apply Button HTML:\n")
+            fh.write((summary["applyButtonHtml"] or "<not found>") + "\n\n")
+            fh.write("Buttons:\n")
+            for button in summary["buttons"]:
+                fh.write(
+                    f"- #{button['index']} tag={button['tagName']} "
+                    f"text={button['text']!r} "
+                    f"aria={button['ariaLabel']!r} id={button['id']!r} "
+                    f"href={button['href']!r} "
+                    f"disabled={button['disabled']}\n"
+                )
+
+        has_apply_id = "jobs-apply-button-id" in html
+        has_apply_text = "Easy Apply" in html
+        logger.info(
+            "DOM snapshot saved: %s | summary=%s | contains id=%s | contains text=%s | size=%d",
+            path,
+            summary_path,
+            has_apply_id,
+            has_apply_text,
+            len(html),
+        )
+
+        for marker in ("jobs-apply-button-id", "Easy Apply"):
+            idx = html.find(marker)
+            if idx >= 0:
+                start = max(0, idx - 240)
+                end = min(len(html), idx + 240)
+                snippet = html[start:end].replace("\n", " ")
+                logger.info("DOM snippet around %r: %s", marker, snippet)
+                break
 
     def login(self) -> None:
         """Log in to LinkedIn using credentials from configuration."""
@@ -284,8 +372,18 @@ class LinkedInBot(BaseBot):
             if description:
                 description = description[:2000]
 
-            job_url = self.page.url
-            logger.info("Found: %s @ %s (%s)", title, company, location)
+            # Convert the search-results URL (with currentJobId=...) to the
+            # canonical direct-view URL so apply_to_url lands on a single job page.
+            _raw_url = self.page.url
+            _parsed = urlparse(_raw_url)
+            _qs = parse_qs(_parsed.query)
+            _job_id = (_qs.get("currentJobId") or _qs.get("jobId") or [None])[0]
+            job_url = (
+                f"https://www.linkedin.com/jobs/view/{_job_id}/"
+                if _job_id
+                else _raw_url
+            )
+            logger.info("Found: %s @ %s (%s) | url=%s", title, company, location, job_url)
 
             result = JobResult(
                 title=title,
@@ -325,22 +423,165 @@ class LinkedInBot(BaseBot):
         cover_letter_submitted = False
 
         try:
-            # Click the Easy Apply button — try multiple selectors
+            # Wait for and click the Easy Apply button
+            # --- click the Easy Apply button ---
+            # Log all buttons so we can diagnose selector mismatches.
+            try:
+                _all_btns = self.page.evaluate(
+                    "() => [...document.querySelectorAll('button')]"
+                    ".map(b => b.innerText.trim()).filter(Boolean)"
+                )
+                logger.info("Buttons on page before click: %s", _all_btns)
+            except Exception:
+                pass
+            self._dump_dom_snapshot("linkedin_07_pre_click")
+            self.page.screenshot(path="logs/linkedin_07_pre_click.png")
+
+            _MODAL_SELECTOR = (
+                '[data-test-modal-id="easy-apply-modal"], '
+                '.jobs-easy-apply-modal, '
+                '.artdeco-modal'
+            )
+
+            def _modal_visible(timeout_ms: int = 8_000) -> bool:
+                try:
+                    self.page.wait_for_selector(
+                        _MODAL_SELECTOR, state="visible", timeout=timeout_ms
+                    )
+                    return True
+                except Exception:
+                    return False
+
             clicked = False
-            for sel in [
-                'button.jobs-apply-button',
-                '.jobs-apply-button--top-card',
-                'button[data-control-name="jobdetails_topcard_inapply"]',
-                'button:has-text("Easy Apply")',
-            ]:
-                if self._safe_click(sel, timeout=3000):
+
+            # Strategy 0: simplest live-DOM click path.
+            # Prefer the rendered "Easy Apply" text node, then walk up to the
+            # nearest button and click it. Fall back to the stable button id.
+            # Retry for a few seconds because LinkedIn frequently re-hydrates
+            # the top card after navigation and replaces the button node.
+            try:
+                for attempt in range(1, 7):
+                    _clicked_by_id = self.page.evaluate(
+                        """() => {
+                            const textSpan = [...document.querySelectorAll('span')]
+                                .find(el => el.innerText && el.innerText.trim() === 'Easy Apply');
+                            const btn =
+                                textSpan?.closest('button, a') ||
+                                document.getElementById('jobs-apply-button-id');
+                            if (!btn) {
+                                return false;
+                            }
+                            btn.click();
+                            return true;
+                        }"""
+                    )
+                    if not _clicked_by_id:
+                        logger.info(
+                            "Strategy 0 attempt %d: Easy Apply text/button not found.",
+                            attempt,
+                        )
+                        time.sleep(1)
+                        continue
+
+                    logger.info(
+                        "Strategy 0 attempt %d: DOM click by Easy Apply text/button — checking modal...",
+                        attempt,
+                    )
+                    if _modal_visible(timeout_ms=4_000):
+                        clicked = True
+                        logger.info("Easy Apply modal opened (strategy 0).")
+                        break
+                    time.sleep(1)
+            except Exception as _e0:
+                logger.warning("Strategy 0 DOM click by id failed: %s", _e0)
+
+            # Use Locator instead of ElementHandle. LinkedIn is a React app and
+            # the button node can be replaced between query_selector() and click().
+            _apply_btn = self.page.locator(
+                "#jobs-apply-button-id, "
+                "button.jobs-apply-button, "
+                "a[aria-label*='Easy Apply'], "
+                "button[data-live-test-job-apply-button], "
+                "button[aria-label*='Easy Apply']"
+            ).first
+
+            try:
+                _apply_btn.wait_for(state="attached", timeout=10_000)
+                logger.info("Easy Apply locator attached.")
+            except Exception as _wait_exc:
+                logger.warning("Easy Apply locator not attached: %s", _wait_exc)
+
+            # Strategy 1: locator.click(force=True) on the stable locator.
+            try:
+                _apply_btn.scroll_into_view_if_needed()
+                _apply_btn.click(force=True, timeout=10_000)
+                logger.info("Strategy 1 locator force-click — checking modal…")
+                if _modal_visible():
                     clicked = True
-                    break
+                    logger.info("Easy Apply modal opened (strategy 1).")
+            except Exception as _e1:
+                logger.warning("Strategy 1 locator force-click failed: %s", _e1)
+
+            # Strategy 2: real mouse click at the button's centre.
             if not clicked:
-                logger.warning("Easy Apply button not found — skipping.")
+                try:
+                    _box = _apply_btn.bounding_box()
+                    if _box:
+                        cx = _box["x"] + _box["width"] / 2
+                        cy = _box["y"] + _box["height"] / 2
+                        self.page.mouse.move(cx, cy)
+                        time.sleep(0.2)
+                        self.page.mouse.click(cx, cy)
+                        logger.info(
+                            "Strategy 2 mouse.click @ (%.0f, %.0f) — checking modal…",
+                            cx, cy,
+                        )
+                        if _modal_visible():
+                            clicked = True
+                            logger.info("Easy Apply modal opened (strategy 2).")
+                except Exception as _e2:
+                    logger.warning("Strategy 2 mouse click failed: %s", _e2)
+
+            # Strategy 3: dispatch click on the live locator.
+            if not clicked:
+                try:
+                    _apply_btn.dispatch_event("click")
+                    logger.info("Strategy 3 locator dispatch_event — checking modal…")
+                    if _modal_visible():
+                        clicked = True
+                        logger.info("Easy Apply modal opened (strategy 3).")
+                except Exception as _e3:
+                    logger.warning("Strategy 3 locator dispatch_event failed: %s", _e3)
+
+            # Strategy 4: raw DOM click as last resort.
+            if not clicked:
+                try:
+                    self.page.evaluate(
+                        """() => {
+                            const btn =
+                                document.getElementById('jobs-apply-button-id') ||
+                                document.querySelector('button.jobs-apply-button') ||
+                                document.querySelector('a[aria-label*="Easy Apply"]') ||
+                                document.querySelector('button[data-live-test-job-apply-button]') ||
+                                [...document.querySelectorAll('button, a')]
+                                    .find(b => (b.getAttribute('aria-label') || '').includes('Easy Apply'));
+                            if (btn) btn.click();
+                        }"""
+                    )
+                    logger.info("Strategy 4 JS click — checking modal…")
+                    if _modal_visible():
+                        clicked = True
+                        logger.info("Easy Apply modal opened (strategy 4).")
+                except Exception as _e4:
+                    logger.warning("Strategy 4 JS click failed: %s", _e4)
+
+            if not clicked:
+                self._dump_dom_snapshot("linkedin_07_no_apply_btn")
+                self.page.screenshot(path="logs/linkedin_07_no_apply_btn.png")
+                logger.warning("All click strategies failed — Easy Apply not opened.")
                 return False, False
 
-            time.sleep(1.5)
+            logger.info("Easy Apply modal confirmed open — walking wizard.")
 
             # Walk the wizard — up to 15 steps
             for step in range(15):
@@ -369,15 +610,18 @@ class LinkedInBot(BaseBot):
                 if submit:
                     submit.click()
                     logger.info("Easy Apply: submitted on step %d.", step)
-                    time.sleep(2)
-                    # Confirm success dialog
-                    if self.page.query_selector(
-                        '[data-test-modal="easy-apply-success-modal"], '
-                        '.artdeco-modal__header:has-text("Application sent"), '
-                        '.jobs-post-apply-modal'
-                    ):
-                        self._safe_click('[aria-label="Dismiss"]', timeout=2000)
-                        return True, cover_letter_submitted
+                    # Wait for the confirmation modal
+                    try:
+                        self.page.wait_for_selector(
+                            '[data-test-modal="easy-apply-success-modal"], '
+                            '.artdeco-modal__header:has-text("Application sent"), '
+                            '.jobs-post-apply-modal',
+                            state="visible", timeout=8_000,
+                        )
+                        logger.info("Easy Apply: application confirmed.")
+                    except Exception:
+                        logger.info("Easy Apply: submitted but no confirmation dialog found.")
+                    self._safe_click('[aria-label="Dismiss"]', timeout=2000)
                     return True, cover_letter_submitted
 
                 # Check for Review button (second-to-last step)
@@ -397,11 +641,14 @@ class LinkedInBot(BaseBot):
                 )
                 if next_btn:
                     next_btn.click()
-                    time.sleep(1)
+                    time.sleep(1.5)
                     continue
 
-                # No recognisable button found — bail out
-                logger.warning("Easy Apply: no Next/Review/Submit button on step %d.", step)
+                # No recognisable button — screenshot and bail
+                self.page.screenshot(path="logs/linkedin_08_stuck_step.png")
+                logger.warning(
+                    "Easy Apply: no Next/Review/Submit on step %d — screenshot saved.", step
+                )
                 self._safe_click('[aria-label="Dismiss"]', timeout=2000)
                 return False, False
 
@@ -474,8 +721,68 @@ class LinkedInBot(BaseBot):
         Returns (applied, cover_letter_submitted).
         """
         assert self.page
-        self.page.goto(url, wait_until="domcontentloaded")
+        # If the stored URL is a search-results page (has currentJobId param),
+        # convert it to the direct /jobs/view/{id}/ URL so we land on a single
+        # job page where the Easy Apply button is always in the main panel.
+        _parsed = urlparse(url)
+        _qs = parse_qs(_parsed.query)
+        _job_id = (_qs.get("currentJobId") or _qs.get("jobId") or [None])[0]
+        nav_url = (
+            f"https://www.linkedin.com/jobs/view/{_job_id}/"
+            if _job_id
+            else url
+        )
+        logger.info("Navigating to job URL: %s (original=%s)", nav_url, url)
+
+        # LinkedIn bot-detection blocks cold navigation directly to /jobs/view/.
+        # Warm up by visiting the jobs home first so the referrer chain looks
+        # like organic browsing before jumping to the specific job.
+        current = self.page.url
+        if "linkedin.com/jobs" not in current and "linkedin.com/feed" not in current:
+            logger.info("Warming up session via LinkedIn jobs home...")
+            self.page.goto("https://www.linkedin.com/jobs/", wait_until="domcontentloaded")
+            try:
+                self.page.wait_for_load_state("networkidle", timeout=6_000)
+            except Exception:
+                pass
+            time.sleep(1.5)
+
+        self.page.goto(nav_url, wait_until="domcontentloaded")
+
+        # Wait for XHR to settle, then give React time to hydrate the button.
+        try:
+            self.page.wait_for_load_state("networkidle", timeout=8_000)
+        except Exception:
+            pass  # networkidle can be unreliable; proceed anyway
         time.sleep(2)
+
+        landed = self.page.url
+        title = self.page.title()
+        logger.info("Page loaded: url=%s title=%r", landed, title)
+        self.page.screenshot(path="logs/linkedin_07_pre_apply.png")
+
+        # Detect auth-wall / login redirect — LinkedIn sends unauthenticated
+        # requests to /authwall, /login, or /checkpoint even after login if
+        # the session cookie wasn't transferred to this context.
+        _AUTH_KEYS = ("/authwall", "/login", "/checkpoint", "sign-in", "signin")
+        if any(k in landed for k in _AUTH_KEYS):
+            logger.warning(
+                "Auth wall detected after goto (%s). Re-logging in…", landed
+            )
+            self.login()
+            self.page.goto(nav_url, wait_until="domcontentloaded")
+            try:
+                self.page.wait_for_load_state("networkidle", timeout=8_000)
+            except Exception:
+                pass
+            time.sleep(2)
+            landed = self.page.url
+            logger.info("After re-login, landed on: %s", landed)
+            self.page.screenshot(path="logs/linkedin_07_post_relogin.png")
+            if any(k in landed for k in _AUTH_KEYS):
+                logger.error("Still on auth wall after re-login — giving up.")
+                return False, False
+
         return self._easy_apply(config)
 
 

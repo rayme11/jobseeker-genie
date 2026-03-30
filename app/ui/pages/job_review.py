@@ -172,19 +172,50 @@ def _render_apply_queue(jobs: list[dict]) -> None:
     if not approved:
         st.info("No approved jobs waiting to be applied to.")
     else:
-        st.metric("Jobs ready to apply", len(approved))
-        for job in approved:
-            st.markdown(
-                f"- **[{job['title']}]({job['url'] or '#'})** — {job['company']} "
-                f"({job['platform']}) — {_score_badge(job['match_score'])}"
-            )
+        st.caption(
+            "🧪 **Learning mode** — select one or a few jobs to test Easy Apply "
+            "before committing to the full queue."
+        )
 
-        if st.button(
-            f"🚀 Apply to {len(approved)} Approved Job(s)",
+        # Per-job checkboxes with job details
+        selected_ids: list[int] = []
+        for job in approved:
+            col_chk, col_info = st.columns([0.5, 9.5])
+            checked = col_chk.checkbox(
+                "",
+                value=False,
+                key=f"select_apply_{job['id']}",
+                label_visibility="collapsed",
+            )
+            col_info.markdown(
+                f"**[{job['title']}]({job['url'] or '#'})** — {job['company']}  \n"
+                f"📍 {job['location'] or 'N/A'} &nbsp;|&nbsp; "
+                f"🏢 {job['platform'].title()} &nbsp;|&nbsp; "
+                f"{_score_badge(job['match_score'])}"
+            )
+            if checked:
+                selected_ids.append(job["id"])
+
+        n_selected = len(selected_ids)
+        col_sel_all, col_apply = st.columns([3, 7])
+        if col_sel_all.button("☑️ Select All", use_container_width=True):
+            for job in approved:
+                st.session_state[f"select_apply_{job['id']}"] = True
+            st.rerun()
+
+        apply_label = (
+            f"🚀 Apply to {n_selected} Selected Job(s)"
+            if n_selected
+            else "🚀 Apply (select jobs above)"
+        )
+        if col_apply.button(
+            apply_label,
             type="primary",
+            disabled=n_selected == 0,
             use_container_width=True,
         ):
-            _run_apply(approved)
+            selected_jobs = [j for j in approved if j["id"] in selected_ids]
+            _run_apply(selected_jobs)
 
     if already_applied:
         st.divider()
