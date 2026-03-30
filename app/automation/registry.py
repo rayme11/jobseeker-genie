@@ -99,6 +99,7 @@ def platform_labels() -> list[str]:
 def _ensure_loaded() -> None:
     """Import all bot modules so they self-register.
 
+    Only runs once per process thanks to the _loaded guard.
     Called lazily inside get_bot_class() / registered_platforms() to avoid
     circular-import issues at module initialisation time.
     """
@@ -106,8 +107,15 @@ def _ensure_loaded() -> None:
     if _loaded:
         return
     _loaded = True
+    logger.info("Loading bot modules: %s", _BOT_MODULES)
     for module_path in _BOT_MODULES:
         try:
             importlib.import_module(module_path)
+            logger.debug("  Loaded: %s", module_path)
         except ImportError as exc:
             logger.warning("Could not load bot module %s: %s", module_path, exc)
+    logger.info(
+        "Registry ready \u2014 %d platform(s): %s",
+        len(_REGISTRY),
+        list(_REGISTRY.keys()),
+    )

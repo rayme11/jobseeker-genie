@@ -218,15 +218,45 @@ def _run_apply(approved_jobs: list[dict]) -> None:
         for j in approved_jobs
     ]
 
-    with st.spinner("Applying to approved jobs…"):
-        updated = apply_approved_jobs(results, config)
+    with st.status("🚀 Applying to approved jobs…", expanded=True) as status:
+        applied_count = 0
+        errors = []
+        for idx, (result, db_row) in enumerate(zip(results, approved_jobs), 1):
+            label = f"{result.title} @ {result.company}"
+            st.write(f"[{idx}/{len(results)}] 🔍 **{label}**")
+            try:
+                from app.automation.registry import get_bot_class
+                bot_class = get_bot_class(result.platform)
+                if bot_class is None:
+                    st.write(f"  ❌ No bot for platform '{result.platform}'")
+                    errors.append(label)
+                    continue
+                with bot_class() as bot:
+                    st.write(f"  🔐 Logging in to {result.platform.title()}…")
+                    bot.login()
+                    st.write(f"  📝 Running Easy Apply…")
+                    applied, cl = bot.apply_to_url(result.url, config)
+                    result.applied = applied
+                    result.cover_letter_submitted = cl
+                    if applied:
+                        applied_count += 1
+                        cl_note = " (+ cover letter)" if cl else ""
+                        st.write(f"  ✅ Applied!{cl_note}")
+                        mark_job_applied(db_row["id"], cl)
+                    else:
+                        st.write("  ⚠️ Could not complete Easy Apply (multi-step or external form).")
+                        errors.append(label)
+            except Exception as exc:
+                st.write(f"  ❌ Error: {exc}")
+                errors.append(label)
 
-    for job_result, db_row in zip(updated, approved_jobs):
-        if job_result.applied:
-            mark_job_applied(db_row["id"], job_result.cover_letter_submitted)
+        if applied_count == len(results):
+            status.update(label=f"✅ Applied to all {applied_count} job(s)!", state="complete", expanded=False)
+        elif applied_count:
+            status.update(label=f"⚠️ Applied to {applied_count}/{len(results)} job(s)", state="complete", expanded=False)
+        else:
+            status.update(label="❌ No applications submitted", state="error", expanded=True)
 
-    applied_count = sum(1 for r in updated if r.applied)
-    st.success(f"Applied to {applied_count} / {len(updated)} job(s).")
     st.rerun()
 
 
@@ -274,20 +304,26 @@ def _render_history() -> None:
 # ── Helper: build JobSearchConfig from session state ─────────────────────────
 
 def _build_config():
-    from app.config import settings
     from app.core.job_searcher import JobSearchConfig
+    from app.db.repository import get_all_platforms
 
+    cl_active = st.session_state.get("cover_letter_active", False)
+    cl_text = st.session_state.get("cover_letter_text", "")
+    enabled = st.session_state.get(
+        "enabled_platforms",
+        [p["name"] for p in get_all_platforms() if p.get("enabled", 1)],
+    )
     return JobSearchConfig(
         job_title=st.session_state.get("job_title", ""),
         location=st.session_state.get("job_location", ""),
         keywords=st.session_state.get("job_keywords", []),
         experience_level=st.session_state.get("job_experience", "Any"),
-        use_linkedin=st.session_state.get("use_linkedin", True),
-        use_dice=st.session_state.get("use_dice", True),
+        enabled_platforms=enabled,
+        platform_credentials={},
         resume_data=st.session_state.get("resume_data", {}),
         search_intent=st.session_state.get("search_intent", ""),
-        cover_letter_enabled=st.session_state.get("cover_letter_active", False),
-        cover_letter_text=st.session_state.get("cover_letter_text", ""),
+        cover_letter_enabled=cl_active and bool(cl_text),
+        cover_letter_text=cl_text,
     )
 
 

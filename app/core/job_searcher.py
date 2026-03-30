@@ -108,14 +108,22 @@ def discover_jobs(config: JobSearchConfig) -> list[JobResult]:
     location, URL, and description.  No application is submitted.
     Results should be surfaced on the Job Review page for human approval.
     """
+    logger.info(
+        "Starting discovery — title=%r, location=%r, platforms=%s",
+        config.job_title,
+        config.location,
+        config.enabled_platforms,
+    )
     results: list[JobResult] = []
     for platform in config.enabled_platforms:
+        logger.info("[%s] Discovering jobs…", platform)
         try:
             jobs = _run_on_platform(platform, config, mode="discover")
             results.extend(jobs)
-            logger.info("%s discover: found %d jobs", platform, len(jobs))
+            logger.info("[%s] Discovery complete — %d job(s) found", platform, len(jobs))
         except Exception as exc:
-            logger.error("%s discover failed: %s", platform, exc)
+            logger.error("[%s] Discovery failed: %s", platform, exc, exc_info=True)
+    logger.info("Discovery finished — %d total job(s) across all platforms", len(results))
     return results
 
 
@@ -133,11 +141,18 @@ def apply_approved_jobs(
     approved = [r for r in results if r.review_status == REVIEW_APPROVED]
     logger.info("Applying to %d approved job(s).", len(approved))
 
-    for job in approved:
+    applied_count = 0
+    for idx, job in enumerate(approved, 1):
         platform = job.platform.lower()
+        logger.info(
+            "[%d/%d] Applying — %r at %r (%s)",
+            idx, len(approved), job.title, job.company, platform,
+        )
         bot_class = get_bot_class(platform)
         if bot_class is None:
-            logger.warning("No bot registered for platform '%s' — skipping apply.", platform)
+            logger.warning(
+                "No bot registered for platform '%s' — skipping apply.", platform
+            )
             job.error = f"No bot registered for platform '{platform}'"
             continue
 
@@ -148,10 +163,25 @@ def apply_approved_jobs(
                 applied, cl = bot.apply_to_url(job.url, config)
                 job.applied = applied
                 job.cover_letter_submitted = cl
+                if applied:
+                    applied_count += 1
+                    logger.info(
+                        "  ✓ Applied successfully%s",
+                        " (cover letter attached)" if cl else "",
+                    )
+                else:
+                    logger.warning("  ✗ Application not confirmed for %r", job.title)
         except Exception as exc:
-            logger.error("Failed to apply to %s @ %s: %s", job.title, job.company, exc)
+            logger.error(
+                "Failed to apply to %r @ %r: %s", job.title, job.company, exc,
+                exc_info=True,
+            )
             job.error = str(exc)
 
+    logger.info(
+        "Apply run complete — %d/%d application(s) submitted",
+        applied_count, len(approved),
+    )
     return results
 
 

@@ -78,7 +78,12 @@ class BaseBot(ABC):
             locale="en-US",
         )
         self.page = self._context.new_page()
-        logger.debug("%s browser started (headless=%s)", self.__class__.__name__, settings.playwright_headless)
+        logger.info(
+            "%s browser started (headless=%s, slow_mo=%dms)",
+            self.__class__.__name__,
+            settings.playwright_headless,
+            settings.playwright_slow_mo,
+        )
         return self
 
     def __exit__(self, *_: Any) -> None:
@@ -88,7 +93,7 @@ class BaseBot(ABC):
             self._browser.close()
         if self._playwright:
             self._playwright.stop()
-        logger.debug("%s browser closed.", self.__class__.__name__)
+        logger.info("%s browser closed.", self.__class__.__name__)
 
     # ── Abstract interface ────────────────────────────────────────────────────
 

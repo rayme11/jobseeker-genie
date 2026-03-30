@@ -16,9 +16,25 @@ if [ ! -f ".env" ]; then
 fi
 
 echo "=== Starting JobSeeker Genie (local) ==="
-echo "Open http://localhost:8501 in your browser."
+
+# Free port 8501 if something is already using it
+PORT=8501
+EXISTING_PID=$(lsof -ti tcp:${PORT} 2>/dev/null || true)
+if [ -n "$EXISTING_PID" ]; then
+  echo "⚠️  Port ${PORT} is in use (PID ${EXISTING_PID}) — stopping it first…"
+  kill -TERM $EXISTING_PID 2>/dev/null || true
+  sleep 1
+  # Force-kill if it didn't exit cleanly
+  kill -KILL $EXISTING_PID 2>/dev/null || true
+  echo "✓  Port ${PORT} is now free."
+fi
+
+echo "Open http://localhost:${PORT} in your browser."
 echo "Press Ctrl+C to stop."
 echo ""
+
+# Ensure the project root is on PYTHONPATH so 'import app' works
+export PYTHONPATH="${PYTHONPATH:-}:$(pwd)"
 
 streamlit run app/main.py \
   --server.port=8501 \

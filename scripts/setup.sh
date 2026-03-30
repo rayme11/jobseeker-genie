@@ -7,10 +7,10 @@ set -euo pipefail
 echo "=== JobSeeker Genie — Local Setup ==="
 
 # 1. Python version check
-REQUIRED_PYTHON="3.11"
+REQUIRED_PYTHON="3.10"
 PYTHON=$(command -v python3 || command -v python)
 
-if ! "$PYTHON" -c "import sys; assert sys.version_info >= (3,11)" 2>/dev/null; then
+if ! "$PYTHON" -c "import sys; assert sys.version_info >= (3,10)" 2>/dev/null; then
   echo "ERROR: Python $REQUIRED_PYTHON or newer is required."
   exit 1
 fi

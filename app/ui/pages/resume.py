@@ -11,12 +11,24 @@ from app.config import settings
 from app.core.resume_parser import parse_resume
 
 
+def _openai_configured() -> bool:
+    return bool(settings.openai_api_key)
+
+
 def render() -> None:
     st.header("📄 Resume")
     st.markdown(
         "Upload your resume. The app will parse it and extract your skills, "
         "experience, and education to use when applying for jobs."
     )
+
+    if not _openai_configured():
+        st.warning(
+            "⚠️ **OpenAI API key not configured.** "
+            "Your resume will still be parsed and stored, but AI enrichment "
+            "(summary + skills extraction) will be skipped. "
+            "Go to ⚙️ **Settings** to add your key, then re-upload."
+        )
 
     # ── Upload Widget ─────────────────────────────────────────────────────────
     uploaded = st.file_uploader(
@@ -26,22 +38,30 @@ def render() -> None:
     )
 
     if uploaded is not None:
+        tmp_path: str | None = None
         with st.spinner("Parsing your resume…"):
-            # Save to a temp file so parsers can read it by path
-            suffix = os.path.splitext(uploaded.name)[1]
-            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-                tmp.write(uploaded.read())
-                tmp_path = tmp.name
-
             try:
+                suffix = os.path.splitext(uploaded.name)[1]
+                with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+                    tmp.write(uploaded.read())
+                    tmp_path = tmp.name
+
                 parsed = parse_resume(tmp_path)
                 st.session_state["resume_data"] = parsed
                 st.session_state["resume_filename"] = uploaded.name
                 _log(f"Resume uploaded and parsed: {uploaded.name}")
+                st.success(f"✅ Resume parsed successfully: **{uploaded.name}**")
+            except Exception as exc:
+                st.error(
+                    f"❌ Failed to parse resume: {exc}\n\n"
+                    "Check that your file is a valid PDF, DOCX, or TXT and try again."
+                )
             finally:
-                os.unlink(tmp_path)
-
-        st.success(f"✅ Resume parsed successfully: **{uploaded.name}**")
+                if tmp_path:
+                    try:
+                        os.unlink(tmp_path)
+                    except OSError:
+                        pass
 
     # ── Parsed Data Preview ───────────────────────────────────────────────────
     resume_data: dict | None = st.session_state.get("resume_data")

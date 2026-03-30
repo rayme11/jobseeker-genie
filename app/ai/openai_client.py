@@ -18,15 +18,21 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 
+def _get_api_key() -> str:
+    return settings.openai_api_key
+
+
+def _get_model() -> str:
+    return settings.openai_model
+
+
 def _get_client() -> OpenAI:
-    """Return an OpenAI client using the configured API key."""
-    # Allow session-level override (set via Settings page) by importing lazily.
-    # For now we always rely on the environment / .env value.
-    api_key = settings.openai_api_key
+    """Return an OpenAI client using credentials from .env / environment."""
+    api_key = _get_api_key()
     if not api_key:
         raise ValueError(
             "OPENAI_API_KEY is not set. "
-            "Add it to your .env file or configure it on the Settings page."
+            "Go to ⚙️ Settings to enter your API key and try again."
         )
     return OpenAI(api_key=api_key)
 
@@ -42,6 +48,7 @@ def enrich_resume(raw_text: str) -> dict[str, Any]:
     Returns:
         Dictionary with keys: summary (str), skills (list[str]).
     """
+    logger.info("[OpenAI] enrich_resume — model=%s, chars=%d", _get_model(), len(raw_text))
     client = _get_client()
 
     prompt = (
@@ -54,7 +61,7 @@ def enrich_resume(raw_text: str) -> dict[str, Any]:
     )
 
     response = client.chat.completions.create(
-        model=settings.openai_model,
+        model=_get_model(),
         messages=[{"role": "user", "content": prompt}],
         temperature=0.2,
         max_tokens=800,
@@ -67,6 +74,10 @@ def enrich_resume(raw_text: str) -> dict[str, Any]:
         logger.warning("OpenAI returned non-JSON content for resume enrichment")
         data = {"summary": content, "skills": []}
 
+    logger.info(
+        "[OpenAI] enrich_resume done — %d skill(s) extracted",
+        len(data.get("skills", [])),
+    )
     return data
 
 
@@ -80,6 +91,7 @@ def match_job(resume_text: str, job_description: str) -> dict[str, Any]:
     Returns:
         Dictionary with keys: score (0-100 int), reasoning (str), missing_skills (list[str]).
     """
+    logger.info("[OpenAI] match_job — model=%s", _get_model())
     client = _get_client()
 
     prompt = (
@@ -94,7 +106,7 @@ def match_job(resume_text: str, job_description: str) -> dict[str, Any]:
     )
 
     response = client.chat.completions.create(
-        model=settings.openai_model,
+        model=_get_model(),
         messages=[{"role": "user", "content": prompt}],
         temperature=0.2,
         max_tokens=500,
@@ -102,7 +114,9 @@ def match_job(resume_text: str, job_description: str) -> dict[str, Any]:
 
     content = response.choices[0].message.content or "{}"
     try:
-        return json.loads(content)
+        result = json.loads(content)
+        logger.info("[OpenAI] match_job done — score=%s", result.get("score", "?"))
+        return result
     except json.JSONDecodeError:
         logger.warning("OpenAI returned non-JSON content for job matching")
         return {"score": 0, "reasoning": content, "missing_skills": []}
@@ -119,6 +133,7 @@ def generate_cover_letter(resume_text: str, job_description: str, company: str) 
     Returns:
         A plain-text cover letter string.
     """
+    logger.info("[OpenAI] generate_cover_letter — company=%s, model=%s", company, _get_model())
     client = _get_client()
 
     prompt = (
@@ -130,10 +145,12 @@ def generate_cover_letter(resume_text: str, job_description: str, company: str) 
     )
 
     response = client.chat.completions.create(
-        model=settings.openai_model,
+        model=_get_model(),
         messages=[{"role": "user", "content": prompt}],
         temperature=0.6,
         max_tokens=600,
     )
 
-    return (response.choices[0].message.content or "").strip()
+    text = (response.choices[0].message.content or "").strip()
+    logger.info("[OpenAI] generate_cover_letter done — %d chars", len(text))
+    return text

@@ -17,6 +17,10 @@ def _available_platform_labels() -> list[str]:
     return [p["label"] for p in registered_platforms()]
 
 
+def _openai_configured() -> bool:
+    return bool(settings.openai_api_key)
+
+
 def render() -> None:
     st.header("🔍 Job Search")
     st.markdown(
@@ -25,21 +29,26 @@ def render() -> None:
         "or **Start Bot** to apply automatically."
     )
 
+    if not _openai_configured():
+        st.warning(
+            "⚠️ **OpenAI API key not configured.** "
+            "Job intent parsing and AI match scoring will be skipped. "
+            "Go to ⚙️ **Settings** to add your key."
+        )
+
     # ── Natural-Language Intent ───────────────────────────────────────────────
     st.subheader("🗣️ What are you looking for?")
     search_intent = st.text_area(
         "Describe the role in plain English",
-        value=st.session_state.get("search_intent", ""),
         placeholder=(
             "e.g. 'I am looking for a Sr. QA Manager in Austin, TX or Remote'\n"
             "e.g. 'Director level or Sr QA Manager, remote position in the USA'\n"
             "e.g. 'Software Development Manager in Austin, Hybrid or Remote'"
         ),
         height=100,
+        key="search_intent",
         help="The AI will parse this into search parameters and score each discovered job against it.",
     )
-    if search_intent.strip() != st.session_state.get("search_intent", ""):
-        st.session_state["search_intent"] = search_intent.strip()
 
     # ── Search Configuration ──────────────────────────────────────────────────
     with st.form("job_search_form"):
@@ -121,18 +130,20 @@ def render() -> None:
         "and give feedback to train the AI."
     )
 
-    resume_ready = "resume_data" in st.session_state
     config_ready = bool(st.session_state.get("job_title") or st.session_state.get("search_intent"))
+    resume_ready = "resume_data" in st.session_state
 
-    if not resume_ready:
-        st.info("⬆️ Upload your resume first (Resume page).")
     if not config_ready:
-        st.info("⚙️ Fill in the search criteria above or enter a plain-English description.")
+        st.info("⚙️ Enter a job description above or fill in the Search Criteria form and save.")
+    if not resume_ready:
+        st.caption(
+            "💡 Upload your resume on the **Resume** page to enable AI match scoring. "
+            "Discovery works without it."
+        )
 
-    discover_disabled = not (resume_ready and config_ready)
     if st.button(
         "🔍 Discover Jobs (Preview)",
-        disabled=discover_disabled,
+        disabled=not config_ready,
         use_container_width=True,
         help="Find jobs without applying. Review results on the Job Review page.",
     ):
@@ -212,25 +223,15 @@ def _build_config() -> JobSearchConfig:
         or list(DEFAULT_PLATFORMS)
     )
 
-    # Build per-platform credentials from session state
-    from app.automation.registry import registered_platforms
-    platform_creds: dict[str, dict[str, str]] = {}
-    for p in registered_platforms():
-        pname = p["name"]
-        creds = {
-            f["key"]: st.session_state.get(f"{pname}_{f['key']}", "")
-            for f in p["credential_fields"]
-        }
-        if any(creds.values()):
-            platform_creds[pname] = creds
-
+    # Credentials are read directly from .env via settings inside each bot.
+    # No session-state credential passing needed.
     return JobSearchConfig(
         job_title=job_title,
         location=location,
         keywords=st.session_state.get("job_keywords", []),
         experience_level=st.session_state.get("job_experience", "Any"),
         enabled_platforms=enabled,
-        platform_credentials=platform_creds,
+        platform_credentials={},
         resume_data=st.session_state.get("resume_data", {}),
         search_intent=intent_text,
         cover_letter_enabled=cl_active and bool(cl_text),
@@ -241,37 +242,71 @@ def _build_config() -> JobSearchConfig:
 def _run_discover() -> None:
     """Discover jobs (no apply) and score them against the NL intent."""
     from app.ai.job_intent import parse_intent, score_job
-    from app.core.job_searcher import discover_jobs
+    from app.automation.registry import get_bot_class
 
     config = _build_config()
     intent_text = st.session_state.get("search_intent", "")
+    all_results: list = []
+    platform_errors: list[tuple[str, str]] = []
 
-    with st.spinner("Parsing your search intent…"):
+    with st.status("🔍 Running job discovery…", expanded=True) as status:
+
+        # ── Step 1: Parse intent ──────────────────────────────────────────
+        st.write("📝 Parsing your search intent…")
+        parsed: dict = {}
+        intent_id = None
         if intent_text:
             try:
                 parsed = parse_intent(intent_text)
                 st.session_state["parsed_intent"] = parsed
                 intent_id = db.save_search_intent(intent_text, parsed)
                 st.session_state["current_intent_id"] = intent_id
-            except Exception:
-                parsed = {}
-                intent_id = None
+                summary = parsed.get("summary", intent_text[:100])
+                st.write(f"  ✅ Intent understood: *{summary}*")
+            except Exception as exc:
+                st.write(f"  ⚠️ AI intent parsing skipped ({exc}) — using raw text.")
         else:
-            parsed = {}
-            intent_id = None
+            st.write("  ℹ️ No intent text — using form fields directly.")
 
-    with st.spinner("Discovering jobs (no applications submitted yet)…"):
-        results = discover_jobs(config)
+        # ── Step 2: Discover per platform ─────────────────────────────────
+        for pname in config.enabled_platforms:
+            plabel = pname.title()
+            st.write(f"🌐 **{plabel}** — connecting…")
 
-    if not results:
-        st.warning("No jobs found. Try adjusting your search criteria.")
-        return
+            bot_class = get_bot_class(pname)
+            if bot_class is None:
+                msg = f"No bot registered for '{pname}'"
+                platform_errors.append((plabel, msg))
+                st.write(f"  ❌ {msg}")
+                continue
 
-    learning_ctx = db.get_learning_context()
+            credentials = config.platform_credentials.get(pname)
+            try:
+                with bot_class(credentials=credentials) as bot:
+                    st.write(f"  🔐 Logging in to {plabel}…")
+                    bot.login()
+                    st.write(f"  🔍 Searching for *{config.job_title}*…")
+                    jobs = bot.discover_jobs(config)
+                    all_results.extend(jobs)
+                    st.write(
+                        f"  ✅ **{len(jobs)}** listing(s) found on {plabel}."
+                        if jobs else
+                        f"  ⚠️ No listings found on {plabel} — try different keywords."
+                    )
+            except ValueError as exc:
+                # Credential / config errors — tell the user exactly what to fix
+                platform_errors.append((plabel, str(exc)))
+                st.write(f"  ❌ **{plabel} configuration error:** {exc}")
+            except Exception as exc:
+                platform_errors.append((plabel, str(exc)))
+                st.write(f"  ❌ **{plabel} failed:** {exc}")
 
-    with st.spinner(f"Scoring {len(results)} job(s) against your intent…"):
-        for job in results:
-            if parsed:
+        # ── Step 3: Score results ─────────────────────────────────────────
+        if all_results and parsed:
+            st.write(f"🧠 Scoring {len(all_results)} job(s) against your intent…")
+            learning_ctx = db.get_learning_context()
+            scored_count = 0
+            for job in all_results:
                 try:
                     scored = score_job(
                         parsed,
@@ -283,12 +318,55 @@ def _run_discover() -> None:
                     )
                     job.match_score = scored.get("score", 0)
                     job.match_reasoning = scored.get("reasoning", "")
-                except Exception:
-                    pass
-            db.save_job(job, intent_id)
+                    scored_count += 1
+                except Exception as exc:
+                    st.write(f"  ⚠️ Scoring skipped for *{job.title}*: {exc}")
+            st.write(f"  ✅ Scored {scored_count}/{len(all_results)} job(s).")
+        elif all_results:
+            st.write("  ℹ️ Skipping AI scoring (no intent parsed).")
 
-    st.success(f"Discovered {len(results)} job(s). Go to **Job Review** to approve or reject them!")
-    _log(f"Discovered {len(results)} jobs (no apply).")
+        # ── Step 4: Persist ───────────────────────────────────────────────
+        if all_results:
+            st.write(f"💾 Saving {len(all_results)} job(s) to database…")
+            for job in all_results:
+                db.save_job(job, intent_id)
+
+        # ── Final status ──────────────────────────────────────────────────
+        if all_results:
+            status.update(
+                label=f"✅ Discovery complete — {len(all_results)} job(s) found across "
+                      f"{len(config.enabled_platforms)} platform(s)",
+                state="complete",
+                expanded=False,
+            )
+        elif platform_errors and not all_results:
+            status.update(
+                label="❌ Discovery failed — see errors below",
+                state="error",
+                expanded=True,
+            )
+        else:
+            status.update(
+                label="⚠️ Discovery finished — no jobs found",
+                state="complete",
+                expanded=True,
+            )
+
+    # ── Show actionable error messages outside the status box ────────────────
+    for plabel, err in platform_errors:
+        st.error(f"**{plabel}:** {err}")
+        if "credential" in err.lower() or "password" in err.lower() or "email" in err.lower():
+            st.info(
+                f"👉 Go to ⚙️ **Settings → {plabel}** to enter your credentials, "
+                "then try Discover Jobs again."
+            )
+
+    if all_results:
+        st.success(
+            f"🎉 **{len(all_results)} job(s) saved.** "
+            "Go to **Job Review** to approve or reject them."
+        )
+        _log(f"Discovered {len(all_results)} jobs (no apply).")
 
 
 def _start_bot() -> None:

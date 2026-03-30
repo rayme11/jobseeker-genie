@@ -12,10 +12,10 @@ Cover letter support:
 """
 
 import logging
-import os
 import time
 
 from app.automation.base_bot import BaseBot
+from app.config import settings as _settings
 from app.core.job_searcher import JobResult, JobSearchConfig
 
 logger = logging.getLogger(__name__)
@@ -39,11 +39,11 @@ class DiceBot(BaseBot):
         """Log in to Dice using credentials from configuration."""
         email = (
             self._credentials.get("email")
-            or os.environ.get("DICE_EMAIL", "")
+            or _settings.dice_email
         )
         password = (
             self._credentials.get("password")
-            or os.environ.get("DICE_PASSWORD", "")
+            or _settings.dice_password
         )
 
         if not email or not password:

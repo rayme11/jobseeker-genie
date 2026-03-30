@@ -60,19 +60,65 @@ def _parse_pdf(path: str) -> str:
             text = page.extract_text()
             if text:
                 pages.append(text)
+    logger.debug("PDF parsed — %d page(s)", len(pages))
     return "\n".join(pages)
 
 
 def _parse_docx(path: str) -> str:
     from docx import Document
+    from docx.oxml.ns import qn
 
     doc = Document(path)
-    return "\n".join(p.text for p in doc.paragraphs if p.text.strip())
+    chunks: list[str] = []
+
+    # ── 1. Body paragraphs (main text flow) ──────────────────────────────────
+    for para in doc.paragraphs:
+        text = para.text.strip()
+        if text:
+            chunks.append(text)
+
+    # ── 2. Tables (experience / skills grids are very commonly in tables) ────
+    for table in doc.tables:
+        for row in table.rows:
+            for cell in row.cells:
+                # Each cell can itself contain paragraphs
+                for para in cell.paragraphs:
+                    text = para.text.strip()
+                    if text and text not in chunks:
+                        chunks.append(text)
+
+    # ── 3. Text boxes (floating content frames stored as drawing elements) ────
+    # python-docx doesn't expose these directly; parse the raw XML instead.
+    ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    for txbx in doc.element.iter(qn("w:txbxContent")):
+        for para_el in txbx.iter(qn("w:p")):
+            text = "".join(
+                r.text for r in para_el.iter(qn("w:t")) if r.text
+            ).strip()
+            if text and text not in chunks:
+                chunks.append(text)
+
+    # ── 4. Headers and footers ────────────────────────────────────────────────
+    for section in doc.sections:
+        for hf in (section.header, section.footer):
+            if hf is not None:
+                for para in hf.paragraphs:
+                    text = para.text.strip()
+                    if text and text not in chunks:
+                        chunks.append(text)
+
+    logger.debug(
+        "DOCX parsed — %d paragraph(s) + tables + text boxes + headers",
+        len(chunks),
+    )
+    return "\n".join(chunks)
 
 
 def _parse_txt(path: str) -> str:
     with open(path, encoding="utf-8", errors="replace") as f:
-        return f.read()
+        text = f.read()
+    logger.debug("TXT parsed — %d characters", len(text))
+    return text
 
 
 # A very lightweight skill extractor used as a fallback when OpenAI is unavailable.

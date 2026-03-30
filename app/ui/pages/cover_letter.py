@@ -28,6 +28,14 @@ def render() -> None:
         "The bots will automatically attach the cover letter wherever a cover letter field is detected."
     )
 
+    from app.config import settings
+    if not settings.openai_api_key:
+        st.warning(
+            "⚠️ **OpenAI API key not configured.** "
+            "AI cover letter generation will not work. "
+            "Go to ⚙️ **Settings** to add your key, then return here."
+        )
+
     # ── Guard: resume must be uploaded first ─────────────────────────────────
     resume_data: dict | None = st.session_state.get("resume_data")
     if not resume_data:
