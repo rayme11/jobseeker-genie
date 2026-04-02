@@ -1,0 +1,508 @@
+{
+  "dbe10a021f82dd90": {
+    "fingerprint": "dbe10a021f82dd90",
+    "screen_summary": "Apply to Confidential Jobs",
+    "modal_title": "Apply to Confidential Jobs",
+    "field_labels": [
+      "Email address Email address",
+      "Phone country code Phone country code",
+      "Mobile phone number"
+    ],
+    "button_labels": [
+      "Help Center",
+      "Next"
+    ],
+    "action": {
+      "type": "click_button",
+      "button": "Next",
+      "field_overrides": {
+        "Email address Email address": "raymaldonado.e@gmail.com",
+        "Phone country code Phone country code": "Select an option",
+        "Mobile phone number": "8135085819"
+      }
+    },
+    "source": "user",
+    "platform": "linkedin",
+    "used_count": 2,
+    "created_at": "2026-03-31T21:00:27.240667+00:00",
+    "last_used_at": "2026-04-02T00:24:03.841076+00:00"
+  },
+  "714ecba85a86df27": {
+    "fingerprint": "714ecba85a86df27",
+    "screen_summary": "Apply to EVERSANA",
+    "modal_title": "Apply to EVERSANA",
+    "field_labels": [
+      "Deselect resume Ray_Maldonado_V2.pdf",
+      "Select resume Ray_Maldonado_V2.pdf"
+    ],
+    "button_labels": [
+      "Tailor resume with AI",
+      "Help Center",
+      "Back",
+      "Next"
+    ],
+    "action": {
+      "type": "click_button",
+      "button": "Next",
+      "field_overrides": {
+        "Deselect resume Ray_Maldonado_V2.pdf": "on",
+        "Select resume Ray_Maldonado_V2.pdf": "on"
+      }
+    },
+    "source": "user",
+    "platform": "linkedin",
+    "used_count": 4,
+    "created_at": "2026-03-31T21:01:33.483728+00:00",
+    "last_used_at": "2026-04-02T04:32:23.840720+00:00"
+  },
+  "dd227bf7363e7ec9": {
+    "fingerprint": "dd227bf7363e7ec9",
+    "screen_summary": "Apply to EVERSANA",
+    "modal_title": "Apply to EVERSANA",
+    "field_labels": [
+      "Mark job as a top choice"
+    ],
+    "button_labels": [
+      "Help Center",
+      "Back",
+      "Next"
+    ],
+    "action": {
+      "type": "click_button",
+      "button": "Next",
+      "field_overrides": {
+        "Mark job as a top choice": "on"
+      }
+    },
+    "source": "user",
+    "platform": "linkedin",
+    "used_count": 4,
+    "created_at": "2026-03-31T21:01:52.493633+00:00",
+    "last_used_at": "2026-04-02T04:32:34.521881+00:00"
+  },
+  "c7994855fc2d3f60": {
+    "fingerprint": "c7994855fc2d3f60",
+    "screen_summary": "Apply to Confidential Jobs",
+    "modal_title": "Apply to Confidential Jobs",
+    "field_labels": [
+      "Yes",
+      "No",
+      "Yes",
+      "No",
+      "How many years hands on experience do you have with QA automation?",
+      "Do you currently reside in the Tampa area for hybrid/onsite collaboration? Do you currently reside in the Tampa area for hybrid/onsite collaboration?",
+      "How many years experience do you have leading a team QA Engineers?"
+    ],
+    "button_labels": [
+      "Help Center",
+      "Back",
+      "Review"
+    ],
+    "action": {
+      "type": "click_button",
+      "button": "Review",
+      "field_overrides": {
+        "Yes": "Yes",
+        "No": "No",
+        "How many years hands on experience do you have with QA automation?": "15",
+        "Do you currently reside in the Tampa area for hybrid/onsite collaboration? Do you currently reside in the Tampa area for hybrid/onsite collaboration?": "No",
+        "How many years experience do you have leading a team QA Engineers?": "15"
+      }
+    },
+    "source": "user",
+    "platform": "linkedin",
+    "used_count": 3,
+    "created_at": "2026-03-31T21:10:34.024134+00:00",
+    "last_used_at": "2026-03-31T21:12:40.567886+00:00"
+  },
+  "0853beb890ab6e6e": {
+    "fingerprint": "0853beb890ab6e6e",
+    "screen_summary": "Apply to Confidential Jobs",
+    "modal_title": "Apply to Confidential Jobs",
+    "field_labels": [
+      "Are you willing to undergo a background check, in accordance with local law/regulations?\nAre you willing to undergo a background check, in accordance with local law/regulations?\n \nRequired",
+      "Are you willing to take a drug test, in accordance with local law/regulations?\nAre you willing to take a drug test, in accordance with local law/regulations?\n \nRequired",
+      "How many years hands on experience do you have with QA automation?",
+      "Do you currently reside in the Tampa area for hybrid/onsite collaboration? Do you currently reside in the Tampa area for hybrid/onsite collaboration?",
+      "How many years experience do you have leading a team QA Engineers?"
+    ],
+    "button_labels": [
+      "Help Center",
+      "Back",
+      "Review"
+    ],
+    "action": {
+      "type": "click_button",
+      "button": "Review",
+      "field_overrides": {
+        "Are you willing to undergo a background check, in accordance with local law/regulations?\nAre you willing to undergo a background check, in accordance with local law/regulations?\n \nRequired": "Yes",
+        "Are you willing to take a drug test, in accordance with local law/regulations?\nAre you willing to take a drug test, in accordance with local law/regulations?\n \nRequired": "Yes",
+        "How many years hands on experience do you have with QA automation?": "15",
+        "Do you currently reside in the Tampa area for hybrid/onsite collaboration? Do you currently reside in the Tampa area for hybrid/onsite collaboration?": "Yes",
+        "How many years experience do you have leading a team QA Engineers?": "15"
+      }
+    },
+    "source": "user",
+    "platform": "linkedin",
+    "used_count": 1,
+    "created_at": "2026-04-02T00:25:09.069257+00:00",
+    "last_used_at": "2026-04-02T00:25:09.069271+00:00"
+  },
+  "f8c22f03327e8582": {
+    "fingerprint": "f8c22f03327e8582",
+    "screen_summary": "Apply to Confidential Jobs",
+    "modal_title": "Apply to Confidential Jobs",
+    "field_labels": [
+      "Mark job as a top choice"
+    ],
+    "button_labels": [
+      "Edit",
+      "Edit",
+      "View",
+      "Edit",
+      "Application Settings",
+      "Learn more",
+      "Help Center",
+      "Notice of Employment Rights",
+      "Back",
+      "Submit application"
+    ],
+    "action": {
+      "type": "click_button",
+      "button": "Submit application",
+      "field_overrides": {
+        "Mark job as a top choice": "on"
+      }
+    },
+    "source": "user",
+    "platform": "linkedin",
+    "used_count": 1,
+    "created_at": "2026-04-02T00:32:48.115337+00:00",
+    "last_used_at": "2026-04-02T00:32:48.115346+00:00"
+  },
+  "cfd55df5a416dc64": {
+    "fingerprint": "cfd55df5a416dc64",
+    "screen_summary": "Apply to Ledgent Technology",
+    "modal_title": "Apply to Ledgent Technology",
+    "field_labels": [
+      "First name",
+      "Middle name",
+      "Last name",
+      "Phone country code Phone country code",
+      "Mobile phone number",
+      "Email address Email address",
+      "Location (city) Location (city)"
+    ],
+    "button_labels": [
+      "Help Center",
+      "Next"
+    ],
+    "action": {
+      "type": "click_button",
+      "button": "Next",
+      "field_overrides": {
+        "First name": "Ray",
+        "Last name": "Maldonado",
+        "Phone country code Phone country code": "Select an option",
+        "Mobile phone number": "8135085819",
+        "Email address Email address": "raymaldonado.e@gmail.com",
+        "Location (city) Location (city)": "Round Rock"
+      }
+    },
+    "source": "user",
+    "platform": "linkedin",
+    "used_count": 1,
+    "created_at": "2026-04-02T01:15:56.811487+00:00",
+    "last_used_at": "2026-04-02T01:15:56.811507+00:00"
+  },
+  "534294da15b10694": {
+    "fingerprint": "534294da15b10694",
+    "screen_summary": "Apply to Ledgent Technology",
+    "modal_title": "Apply to Ledgent Technology",
+    "field_labels": [
+      "Are you comfortable commuting to this job's location?\nAre you comfortable commuting to this job's location?\n \nRequired"
+    ],
+    "button_labels": [
+      "Help Center",
+      "Back",
+      "Next"
+    ],
+    "action": {
+      "type": "click_button",
+      "button": "Next",
+      "field_overrides": {
+        "Are you comfortable commuting to this job's location?\nAre you comfortable commuting to this job's location?\n \nRequired": "Yes"
+      }
+    },
+    "source": "user",
+    "platform": "linkedin",
+    "used_count": 1,
+    "created_at": "2026-04-02T01:16:51.644387+00:00",
+    "last_used_at": "2026-04-02T01:16:51.644399+00:00"
+  },
+  "19347eeeddff2e45": {
+    "fingerprint": "19347eeeddff2e45",
+    "screen_summary": "Apply to Ledgent Technology",
+    "modal_title": "Apply to Ledgent Technology",
+    "field_labels": [
+      "Will you now, or in the future, require sponsorship for employment visa status (e.g. H-1B visa status)?\nWill you now, or in the future, require sponsorship for employment visa status (e.g. H-1B visa status)?\n \nRequired"
+    ],
+    "button_labels": [
+      "Learn More.",
+      "Help Center",
+      "Back",
+      "Review"
+    ],
+    "action": {
+      "type": "click_button",
+      "button": "Review",
+      "field_overrides": {
+        "Will you now, or in the future, require sponsorship for employment visa status (e.g. H-1B visa status)?\nWill you now, or in the future, require sponsorship for employment visa status (e.g. H-1B visa status)?\n \nRequired": "No"
+      }
+    },
+    "source": "user",
+    "platform": "linkedin",
+    "used_count": 1,
+    "created_at": "2026-04-02T01:17:10.521991+00:00",
+    "last_used_at": "2026-04-02T01:17:10.522022+00:00"
+  },
+  "2f607d8eebde74d0": {
+    "fingerprint": "2f607d8eebde74d0",
+    "screen_summary": "Apply to Ledgent Technology",
+    "modal_title": "Apply to Ledgent Technology",
+    "field_labels": [
+      "Mark job as a top choice",
+      "Follow Ledgent Technology to stay up to date with their page."
+    ],
+    "button_labels": [
+      "Edit",
+      "Edit",
+      "View",
+      "Edit",
+      "Edit",
+      "Application Settings",
+      "Learn more",
+      "Help Center",
+      "Notice of Employment Rights",
+      "Back",
+      "Submit application"
+    ],
+    "action": {
+      "type": "click_button",
+      "button": "Submit application",
+      "field_overrides": {
+        "Mark job as a top choice": "on",
+        "Follow Ledgent Technology to stay up to date with their page.": "on"
+      }
+    },
+    "source": "user",
+    "platform": "linkedin",
+    "used_count": 1,
+    "created_at": "2026-04-02T01:17:28.690584+00:00",
+    "last_used_at": "2026-04-02T01:17:28.690600+00:00"
+  },
+  "3eab3bcf2a9b6d34": {
+    "fingerprint": "3eab3bcf2a9b6d34",
+    "screen_summary": "Apply to EVERSANA",
+    "modal_title": "Apply to EVERSANA",
+    "field_labels": [
+      "First name",
+      "Last name",
+      "Phone country code Phone country code",
+      "Mobile phone number",
+      "Email address Email address",
+      "Location (city) Location (city)"
+    ],
+    "button_labels": [
+      "Help Center",
+      "Next"
+    ],
+    "action": {
+      "type": "click_button",
+      "button": "Next",
+      "field_overrides": {
+        "First name": "Ray",
+        "Last name": "Maldonado",
+        "Phone country code Phone country code": "Select an option",
+        "Mobile phone number": "8135085819",
+        "Email address Email address": "raymaldonado.e@gmail.com",
+        "Location (city) Location (city)": "Round Rock, Texas, United States"
+      }
+    },
+    "source": "user",
+    "platform": "linkedin",
+    "used_count": 7,
+    "created_at": "2026-04-02T01:36:17.848722+00:00",
+    "last_used_at": "2026-04-02T04:31:55.107946+00:00"
+  },
+  "5e54cf3cd9dacd7d": {
+    "fingerprint": "5e54cf3cd9dacd7d",
+    "screen_summary": "Apply to EVERSANA",
+    "modal_title": "Apply to EVERSANA",
+    "field_labels": [],
+    "button_labels": [
+      "Remove",
+      "Edit",
+      "Remove",
+      "Edit",
+      "Add more",
+      "Help Center",
+      "Back",
+      "Next"
+    ],
+    "action": {
+      "type": "click_button",
+      "button": "Next",
+      "field_overrides": {}
+    },
+    "source": "user",
+    "platform": "linkedin",
+    "used_count": 2,
+    "created_at": "2026-04-02T04:32:54.863134+00:00",
+    "last_used_at": "2026-04-02T04:33:11.070408+00:00"
+  },
+  "b2f9862ab6d14021": {
+    "fingerprint": "b2f9862ab6d14021",
+    "screen_summary": "Apply to EVERSANA",
+    "modal_title": "Apply to EVERSANA",
+    "field_labels": [
+      "Race/Ethnicity\nRace/Ethnicity",
+      "Gender\nGender",
+      "Are you a veteran?\nAre you a veteran?"
+    ],
+    "button_labels": [
+      "Show more",
+      "Help Center",
+      "Back",
+      "Next"
+    ],
+    "action": {
+      "type": "click_button",
+      "button": "Next",
+      "field_overrides": {
+        "Race/Ethnicity\nRace/Ethnicity": "Hispanic or Latino",
+        "Gender\nGender": "Male",
+        "Are you a veteran?\nAre you a veteran?": "No"
+      }
+    },
+    "source": "user",
+    "platform": "linkedin",
+    "used_count": 1,
+    "created_at": "2026-04-02T04:33:34.589270+00:00",
+    "last_used_at": "2026-04-02T04:33:34.589283+00:00"
+  },
+  "91a4ad71c9d4dde8": {
+    "fingerprint": "91a4ad71c9d4dde8",
+    "screen_summary": "Apply to EVERSANA",
+    "modal_title": "Apply to EVERSANA",
+    "field_labels": [
+      "Have you entered into an agreement with any former employer or other parties (such as a non-competition agreement) that might, in any way restrict your ability to work for our company?\nHave you entered into an agreement with any former employer or other parties (such as a non-competition agreement) that might, in any way restrict your ability to work for our company?",
+      "If applying to a position within the United States, will you now or in the future require sponsorship for employment visa status?\nIf applying to a position within the United States, will you now or in the future require sponsorship for employment visa status?\n \nRequired",
+      "Have you previously worked for EVERSANA, or any of its affiliates?\nHave you previously worked for EVERSANA, or any of its affiliates?\n \nRequired",
+      "Were you referred by a current EVERSANA employee?\nWere you referred by a current EVERSANA employee?\n \nRequired",
+      "What is your annual salary requirement? Please select the applicable values below.\nWhat is your annual salary requirement? Please select the applicable values below.\n \nRequired",
+      "If you were referred by a current EVERSANA employee, please list their name. If you were not referred by a current EVERSANA employee, please enter N/A.",
+      "$30,000",
+      "$35,000",
+      "$40,000",
+      "$45,000",
+      "$50,000",
+      "$55,000",
+      "$60,000",
+      "$65,000",
+      "$70,000",
+      "$75,000",
+      "$80,000",
+      "$85,000",
+      "$90,000",
+      "$95,000",
+      "$100,000",
+      "$110,000",
+      "$120,000",
+      "$130,000",
+      "$140,000",
+      "$150,000",
+      "$160,000",
+      "$170,000",
+      "$180,000",
+      "$190,000",
+      "$200,000",
+      "$210,000",
+      "$220,000",
+      "$230,000",
+      "$240,000",
+      "$250,000",
+      "$260,000",
+      "$270,000",
+      "$280,000",
+      "$290,000",
+      "$300,000 or higher",
+      "Prefer not to say",
+      "Please confirm your highest level of education completed. Please confirm your highest level of education completed.",
+      "Street Address:",
+      "City:",
+      "State: State:",
+      "ZIP Code:"
+    ],
+    "button_labels": [
+      "Help Center",
+      "Back",
+      "Next"
+    ],
+    "action": {
+      "type": "click_button",
+      "button": "Next",
+      "field_overrides": {
+        "Have you entered into an agreement with any former employer or other parties (such as a non-competition agreement) that might, in any way restrict your ability to work for our company?\nHave you entered into an agreement with any former employer or other parties (such as a non-competition agreement) that might, in any way restrict your ability to work for our company?": "No",
+        "If applying to a position within the United States, will you now or in the future require sponsorship for employment visa status?\nIf applying to a position within the United States, will you now or in the future require sponsorship for employment visa status?\n \nRequired": "No",
+        "Have you previously worked for EVERSANA, or any of its affiliates?\nHave you previously worked for EVERSANA, or any of its affiliates?\n \nRequired": "No",
+        "Were you referred by a current EVERSANA employee?\nWere you referred by a current EVERSANA employee?\n \nRequired": "No",
+        "If you were referred by a current EVERSANA employee, please list their name. If you were not referred by a current EVERSANA employee, please enter N/A.": "0",
+        "$30,000": "on",
+        "$35,000": "on",
+        "$40,000": "on",
+        "$45,000": "on",
+        "$50,000": "on",
+        "$55,000": "on",
+        "$60,000": "on",
+        "$65,000": "on",
+        "$70,000": "on",
+        "$75,000": "on",
+        "$80,000": "on",
+        "$85,000": "on",
+        "$90,000": "on",
+        "$95,000": "on",
+        "$100,000": "on",
+        "$110,000": "on",
+        "$120,000": "on",
+        "$130,000": "on",
+        "$140,000": "on",
+        "$150,000": "on",
+        "$160,000": "on",
+        "$170,000": "on",
+        "$180,000": "on",
+        "$190,000": "on",
+        "$200,000": "on",
+        "$210,000": "on",
+        "$220,000": "on",
+        "$230,000": "on",
+        "$240,000": "on",
+        "$250,000": "on",
+        "$260,000": "on",
+        "$270,000": "on",
+        "$280,000": "on",
+        "$290,000": "on",
+        "$300,000 or higher": "on",
+        "Prefer not to say": "on",
+        "Please confirm your highest level of education completed. Please confirm your highest level of education completed.": "Master's Degree (e.g. MA, MS, MBA)",
+        "City:": "Round Rock",
+        "State: State:": "Select an option"
+      }
+    },
+    "source": "user",
+    "platform": "linkedin",
+    "used_count": 3,
+    "created_at": "2026-04-02T04:36:31.982923+00:00",
+    "last_used_at": "2026-04-02T04:39:03.422381+00:00"
+  }
+}

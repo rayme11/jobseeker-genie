@@ -34,6 +34,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     description           TEXT,
     applied               INTEGER DEFAULT 0,
     cover_letter_submitted INTEGER DEFAULT 0,
+    expired               INTEGER DEFAULT 0,
+    expired_at            TEXT,
     review_status         TEXT    DEFAULT 'pending',
     match_score           INTEGER DEFAULT 0,
     match_reasoning       TEXT,
@@ -86,6 +88,28 @@ CREATE TABLE IF NOT EXISTS platforms (
 );
 """
 
+_CREATE_APP_SETTINGS = """
+CREATE TABLE IF NOT EXISTS app_settings (
+    key         TEXT PRIMARY KEY,
+    value_json  TEXT,
+    updated_at  TEXT DEFAULT (datetime('now'))
+);
+"""
+
+_CREATE_LEARNING_EVENTS = """
+CREATE TABLE IF NOT EXISTS learning_events (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_type      TEXT    NOT NULL,                -- field_identified | button_clicked | screen_learned | answer_resolved | auto_filled
+    category        TEXT,                            -- text_input | select | radio | checkbox | button | screen
+    element_label   TEXT,                            -- the label / button text recognised
+    detail          TEXT,                            -- extra context (e.g. matched profile key)
+    source          TEXT    DEFAULT 'bot',           -- bot | user | llm
+    platform        TEXT,                            -- linkedin | dice | ...
+    job_id          INTEGER,                         -- FK → jobs.id (nullable)
+    created_at      TEXT    DEFAULT (datetime('now'))
+);
+"""
+
 # ── Connection helper ─────────────────────────────────────────────────────────
 
 def get_connection() -> sqlite3.Connection:
@@ -109,7 +133,15 @@ def init_db() -> None:
             + _CREATE_SEARCH_INTENTS
             + _CREATE_LEARNING_SIGNALS
             + _CREATE_PLATFORMS
+            + _CREATE_APP_SETTINGS
+            + _CREATE_LEARNING_EVENTS
         )
+        # Migrate: add expired columns if missing (added after initial schema).
+        cols = {row[1] for row in cur.execute("PRAGMA table_info(jobs)").fetchall()}
+        if "expired" not in cols:
+            cur.execute("ALTER TABLE jobs ADD COLUMN expired INTEGER DEFAULT 0")
+        if "expired_at" not in cols:
+            cur.execute("ALTER TABLE jobs ADD COLUMN expired_at TEXT")
         conn.commit()
     finally:
         conn.close()

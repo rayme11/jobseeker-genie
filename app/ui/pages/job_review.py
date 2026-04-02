@@ -20,6 +20,10 @@ Workflow
 
 from __future__ import annotations
 
+import logging
+import threading
+from datetime import timedelta
+
 import streamlit as st
 
 from app.db.repository import (
@@ -29,10 +33,14 @@ from app.db.repository import (
     get_feedback_for_job,
     get_learning_context,
     get_rejection_patterns,
+    mark_job_expired,
     save_feedback,
     update_job_review,
 )
 from app.core.job_searcher import REVIEW_APPROVED, REVIEW_PENDING, REVIEW_REJECTED
+from app.ui.easy_apply_review_panel import render_easy_apply_review_panel
+
+logger = logging.getLogger(__name__)
 
 
 # ── Score badge colours ───────────────────────────────────────────────────────
@@ -165,9 +173,22 @@ def _render_discovered(jobs: list[dict], filter_status: str, min_score: int) -> 
 
 # ── Apply queue tab ───────────────────────────────────────────────────────────
 
-def _render_apply_queue(jobs: list[dict]) -> None:
-    approved = [j for j in jobs if j["review_status"] == REVIEW_APPROVED and not j["applied"]]
+@st.fragment(run_every=timedelta(seconds=5))
+def _apply_queue_fragment() -> None:
+    """Auto-polling wrapper so the apply queue refreshes from DB every 5s."""
+    _render_apply_queue()
+
+
+def _render_apply_queue(_jobs_unused: list[dict] | None = None) -> None:
+    # Always re-read from DB so expired/applied changes from the background
+    # thread are reflected immediately on auto-poll reruns.
+    jobs = get_all_jobs(limit=200)
+    approved = [
+        j for j in jobs
+        if j["review_status"] == REVIEW_APPROVED and not j["applied"] and not j.get("expired")
+    ]
     already_applied = [j for j in jobs if j["applied"]]
+    expired_jobs = [j for j in jobs if j.get("expired")]
 
     if not approved:
         st.info("No approved jobs waiting to be applied to.")
@@ -176,6 +197,23 @@ def _render_apply_queue(jobs: list[dict]) -> None:
             "🧪 **Learning mode** — select one or a few jobs to test Easy Apply "
             "before committing to the full queue."
         )
+
+        review_llm_plan = st.checkbox(
+            "Pause and review Easy Apply LLM plan",
+            value=st.session_state.get("review_llm_plan", False),
+            key="review_llm_plan_apply_queue",
+            help=(
+                "For LinkedIn Easy Apply, save each modal snapshot and its LLM "
+                "plan, then wait for an approve/reject decision before "
+                "continuing."
+            ),
+        )
+        st.session_state["review_llm_plan"] = review_llm_plan
+        if review_llm_plan:
+            st.caption(
+                "Review artifacts are written under logs/ as step JSON, HTML, "
+                "PNG, and *_plan.json files."
+            )
 
         # Per-job checkboxes with job details
         selected_ids: list[int] = []
@@ -227,6 +265,16 @@ def _render_apply_queue(jobs: list[dict]) -> None:
                 f"| applied: {job['applied_at'] or 'unknown'}"
             )
 
+    if expired_jobs:
+        st.divider()
+        st.subheader(f"⏳ Expired ({len(expired_jobs)})")
+        st.caption("These jobs are no longer accepting applications.")
+        for job in expired_jobs:
+            st.markdown(
+                f"- ⏳ **{job['title']}** — {job['company']} "
+                f"| expired: {job.get('expired_at') or 'unknown'}"
+            )
+
 
 def _run_apply(approved_jobs: list[dict]) -> None:
     """Kick off apply_approved_jobs() for DB-stored approved jobs."""
@@ -234,6 +282,20 @@ def _run_apply(approved_jobs: list[dict]) -> None:
     from app.db.repository import mark_job_applied
 
     config = _build_config()
+
+    if config.review_llm_plan:
+        thread = threading.Thread(
+            target=_run_apply_background,
+            args=(approved_jobs, config),
+            daemon=True,
+        )
+        thread.start()
+        st.session_state["apply_review_worker_running"] = True
+        st.info(
+            "Background apply started. Review each pending Easy Apply step "
+            "below to approve or reject the bot's next action."
+        )
+        return
 
     # Reconstruct minimal JobResult list from DB rows
     results = [
@@ -269,7 +331,12 @@ def _run_apply(approved_jobs: list[dict]) -> None:
                     applied, cl = bot.apply_to_url(result.url, config)
                     result.applied = applied
                     result.cover_letter_submitted = cl
-                    if applied:
+                    if getattr(bot, '_last_apply_expired', False):
+                        st.write("  ⏳ Job expired — no longer accepting applications.")
+                        mark_job_expired(db_row["id"])
+                    elif getattr(bot, '_last_apply_not_easy_apply', False):
+                        st.write("  ⏭️ Skipped — not an Easy Apply job. Moving to next.")
+                    elif applied:
                         applied_count += 1
                         cl_note = " (+ cover letter)" if cl else ""
                         st.write(f"  ✅ Applied!{cl_note}")
@@ -289,6 +356,35 @@ def _run_apply(approved_jobs: list[dict]) -> None:
             status.update(label="❌ No applications submitted", state="error", expanded=True)
 
     st.rerun()
+
+
+def _run_apply_background(approved_jobs: list[dict], config) -> None:
+    """Run selected applications in a background thread for step review."""
+    from app.db.repository import mark_job_applied, mark_job_expired as _mark_expired
+    from app.automation.registry import get_bot_class
+
+    for db_row in approved_jobs:
+        platform = str(db_row.get("platform") or "")
+        bot_class = get_bot_class(platform)
+        if bot_class is None:
+            logger.warning("No bot for platform %s", platform)
+            continue
+        try:
+            with bot_class() as bot:
+                bot.login()
+                applied, cl = bot.apply_to_url(db_row.get("url") or "", config)
+                if getattr(bot, '_last_apply_expired', False):
+                    logger.info("Job %s expired — marking in DB.", db_row.get("id"))
+                    _mark_expired(db_row["id"])
+                elif getattr(bot, '_last_apply_not_easy_apply', False):
+                    logger.info("Job %s is not Easy Apply — skipping.", db_row.get("id"))
+                elif applied:
+                    mark_job_applied(db_row["id"], cl)
+        except Exception:
+            logger.exception(
+                "Background apply failed for job %s — continuing with next job",
+                db_row.get("id"),
+            )
 
 
 # ── Feedback history tab ──────────────────────────────────────────────────────
@@ -336,7 +432,7 @@ def _render_history() -> None:
 
 def _build_config():
     from app.core.job_searcher import JobSearchConfig
-    from app.db.repository import get_all_platforms
+    from app.db.repository import get_all_platforms, get_application_profile
 
     cl_active = st.session_state.get("cover_letter_active", False)
     cl_text = st.session_state.get("cover_letter_text", "")
@@ -355,10 +451,10 @@ def _build_config():
         search_intent=st.session_state.get("search_intent", ""),
         cover_letter_enabled=cl_active and bool(cl_text),
         cover_letter_text=cl_text,
+        application_profile=get_application_profile(),
+        review_llm_plan=st.session_state.get("review_llm_plan", False),
     )
 
-
-# ── Main render ───────────────────────────────────────────────────────────────
 
 def render() -> None:
     st.header("🔎 Job Review")
@@ -422,7 +518,11 @@ def render() -> None:
             _render_discovered(jobs, status_map[filter_status], min_score)
 
     with tab_queue:
-        _render_apply_queue(jobs)
+        render_easy_apply_review_panel()
+        st.divider()
+        # Auto-poll so expired / applied changes from the background thread
+        # are reflected within a few seconds.
+        _apply_queue_fragment()
 
     with tab_history:
         _render_history()

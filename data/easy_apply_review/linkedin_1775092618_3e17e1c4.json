@@ -1,0 +1,65 @@
+{
+  "id": "linkedin_1775092618_3e17e1c4",
+  "status": "approved",
+  "platform": "linkedin",
+  "job_url": "https://www.linkedin.com/jobs/view/4389853545/?trackingId=fvi%2BL%2FcJTzS74Es1mV4nuA%3D%3D",
+  "created_at": "2026-04-02T01:16:58.829880+00:00",
+  "updated_at": "2026-04-02T01:17:10.520068+00:00",
+  "decision": "approved",
+  "step": 4,
+  "snapshot": {
+    "modal_title": "Apply to Ledgent Technology",
+    "progress_text": "",
+    "text": "Dialog content start. Apply to Ledgent Technology 80% Work authorization Not sure how to answer the following questions? Learn More. Will you now, or in the future, require sponsorship for employment visa status (e.g. H-1B visa status)? Will you now, or in the future, require sponsorship for employment visa status (e.g. H-1B visa status)? Required Yes No Submitting this application won\u2019t change your LinkedIn profile. Application powered by LinkedIn. Help Center Back Review Dialog content end.",
+    "json_path": "logs/linkedin_easy_apply_step_04.json",
+    "html_path": "logs/linkedin_easy_apply_step_04.html",
+    "png_path": "logs/linkedin_easy_apply_step_04.png"
+  },
+  "plan": {},
+  "available_buttons": [
+    {
+      "text": "Learn More.",
+      "disabled": false
+    },
+    {
+      "text": "Help Center",
+      "disabled": false
+    },
+    {
+      "text": "Back",
+      "disabled": false
+    },
+    {
+      "text": "Review",
+      "disabled": false
+    }
+  ],
+  "available_fields": [
+    {
+      "label": "Will you now, or in the future, require sponsorship for employment visa status (e.g. H-1B visa status)?\nWill you now, or in the future, require sponsorship for employment visa status (e.g. H-1B visa status)?\n \nRequired",
+      "type": "radiogroup",
+      "required": true,
+      "current_value": "No",
+      "llm_suggestion": "",
+      "profile_answer": "No",
+      "options": [
+        {
+          "text": "Yes",
+          "value": "Yes",
+          "checked": false
+        },
+        {
+          "text": "No",
+          "value": "No",
+          "checked": true
+        }
+      ]
+    }
+  ],
+  "learned_action": null,
+  "screen_fingerprint": "19347eeeddff2e45",
+  "chosen_button": "Review",
+  "field_overrides": {
+    "Will you now, or in the future, require sponsorship for employment visa status (e.g. H-1B visa status)?\nWill you now, or in the future, require sponsorship for employment visa status (e.g. H-1B visa status)?\n \nRequired": "No"
+  }
+}

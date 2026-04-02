@@ -56,7 +56,7 @@ _log = logging.getLogger("app.main")
 
 import streamlit as st
 
-from app.ui.pages import cover_letter, dashboard, job_review, jobs, resume, settings
+from app.ui.pages import cover_letter, dashboard, job_review, jobs, learning, resume, settings
 
 st.set_page_config(
     page_title="JobSeeker Genie",
@@ -73,11 +73,15 @@ def main() -> None:
         st.divider()
         page = st.radio(
             "Navigate",
-            options=["Dashboard", "Resume", "Cover Letter", "Job Search", "Job Review", "Settings"],
+            options=["Dashboard", "Resume", "Cover Letter", "Job Search", "Job Review", "Learning", "Settings"],
             label_visibility="collapsed",
         )
         st.divider()
         st.caption("v0.2.0 — Learning Phase")
+        st.markdown(
+            "Author: [R. Maldonado](https://www.linkedin.com/in/rmaldonado)",
+            unsafe_allow_html=False,
+        )
 
     _log.debug("Rendering page: %s", page)
 
@@ -91,6 +95,8 @@ def main() -> None:
         jobs.render()
     elif page == "Job Review":
         job_review.render()
+    elif page == "Learning":
+        learning.render()
     elif page == "Settings":
         settings.render()
 

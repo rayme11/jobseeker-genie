@@ -1,0 +1,74 @@
+{
+  "id": "linkedin_1775104348_edf80670",
+  "status": "approved",
+  "platform": "linkedin",
+  "job_url": "https://www.linkedin.com/jobs/view/4390252863/?trackingId=%2Fb7l5svERmmS8KUGTQToNw%3D%3D",
+  "created_at": "2026-04-02T04:32:28.871296+00:00",
+  "updated_at": "2026-04-02T04:32:34.519224+00:00",
+  "decision": "approved",
+  "step": 6,
+  "snapshot": {
+    "modal_title": "Apply to EVERSANA",
+    "progress_text": "",
+    "text": "Dialog content start. Apply to EVERSANA 25% Mark this job as a top choice (Optional) Applicants who let hirers know when a job is their top choice are 43% more likely to hear back. Applicants who let hirers know when a job is their top choice are 43% more likely to hear back. Mark job as a top choice You can mark 3 jobs as top choice this month Submitting this application won\u2019t change your LinkedIn profile. Application powered by SMART_RECRUITERS. Help Center Back Next Dialog content end.",
+    "json_path": "logs/linkedin_easy_apply_step_06.json",
+    "html_path": "logs/linkedin_easy_apply_step_06.html",
+    "png_path": "logs/linkedin_easy_apply_step_06.png"
+  },
+  "plan": {},
+  "available_buttons": [
+    {
+      "text": "Help Center",
+      "disabled": false
+    },
+    {
+      "text": "Back",
+      "disabled": false
+    },
+    {
+      "text": "Next",
+      "disabled": false
+    }
+  ],
+  "available_fields": [
+    {
+      "label": "Mark job as a top choice",
+      "type": "checkbox",
+      "required": false,
+      "current_value": "on",
+      "llm_suggestion": "",
+      "profile_answer": "",
+      "options": []
+    }
+  ],
+  "learned_action": {
+    "fingerprint": "dd227bf7363e7ec9",
+    "screen_summary": "Apply to Ledgent Technology",
+    "modal_title": "Apply to Ledgent Technology",
+    "field_labels": [
+      "Mark job as a top choice"
+    ],
+    "button_labels": [
+      "Help Center",
+      "Back",
+      "Next"
+    ],
+    "action": {
+      "type": "click_button",
+      "button": "Next",
+      "field_overrides": {
+        "Mark job as a top choice": "on"
+      }
+    },
+    "source": "user",
+    "platform": "linkedin",
+    "used_count": 3,
+    "created_at": "2026-03-31T21:01:52.493633+00:00",
+    "last_used_at": "2026-04-02T01:16:29.258368+00:00"
+  },
+  "screen_fingerprint": "dd227bf7363e7ec9",
+  "chosen_button": "Next",
+  "field_overrides": {
+    "Mark job as a top choice": "on"
+  }
+}

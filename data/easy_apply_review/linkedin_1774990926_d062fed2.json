@@ -1,0 +1,121 @@
+{
+  "id": "linkedin_1774990926_d062fed2",
+  "status": "approved",
+  "platform": "linkedin",
+  "job_url": "https://www.linkedin.com/jobs/view/4381497604/?trackingId=HGAx3mThRDKNlCUhMZZ9Jw%3D%3D",
+  "created_at": "2026-03-31T21:02:06.805568+00:00",
+  "updated_at": "2026-03-31T21:10:34.021042+00:00",
+  "decision": "approved",
+  "step": 3,
+  "snapshot": {
+    "modal_title": "Apply to Confidential Jobs",
+    "progress_text": "",
+    "text": "Dialog content start. Apply to Confidential Jobs 75% Additional Questions Are you willing to undergo a background check, in accordance with local law/regulations? Are you willing to undergo a background check, in accordance with local law/regulations? Required Yes No Are you willing to take a drug test, in accordance with local law/regulations? Are you willing to take a drug test, in accordance with local law/regulations? Required Yes No How many years hands on experience do you have with QA automation? Do you currently reside in the Tampa area for hybrid/onsite collaboration? Do you currently reside in the Tampa area for hybrid/onsite collaboration? Required Select an option Yes No How many years experience do you have leading a team QA Engineers? Submitting this application won\u2019t change your LinkedIn profile. Application powered by LinkedIn. Help Center Back Review Dialog content end.",
+    "json_path": "logs/linkedin_easy_apply_step_03.json",
+    "html_path": "logs/linkedin_easy_apply_step_03.html",
+    "png_path": "logs/linkedin_easy_apply_step_03.png"
+  },
+  "plan": {},
+  "available_buttons": [
+    {
+      "text": "Help Center",
+      "disabled": false
+    },
+    {
+      "text": "Back",
+      "disabled": false
+    },
+    {
+      "text": "Review",
+      "disabled": false
+    }
+  ],
+  "available_fields": [
+    {
+      "label": "Yes",
+      "type": "radio",
+      "required": false,
+      "current_value": "Yes",
+      "llm_suggestion": "",
+      "profile_answer": "",
+      "options": []
+    },
+    {
+      "label": "No",
+      "type": "radio",
+      "required": false,
+      "current_value": "No",
+      "llm_suggestion": "",
+      "profile_answer": "",
+      "options": []
+    },
+    {
+      "label": "Yes",
+      "type": "radio",
+      "required": false,
+      "current_value": "Yes",
+      "llm_suggestion": "",
+      "profile_answer": "",
+      "options": []
+    },
+    {
+      "label": "No",
+      "type": "radio",
+      "required": false,
+      "current_value": "No",
+      "llm_suggestion": "",
+      "profile_answer": "",
+      "options": []
+    },
+    {
+      "label": "How many years hands on experience do you have with QA automation?",
+      "type": "text",
+      "required": true,
+      "current_value": "",
+      "llm_suggestion": "",
+      "profile_answer": "15",
+      "options": []
+    },
+    {
+      "label": "Do you currently reside in the Tampa area for hybrid/onsite collaboration? Do you currently reside in the Tampa area for hybrid/onsite collaboration?",
+      "type": "select",
+      "required": true,
+      "current_value": "Select an option",
+      "llm_suggestion": "",
+      "profile_answer": "",
+      "options": [
+        {
+          "text": "Select an option",
+          "value": "Select an option"
+        },
+        {
+          "text": "Yes",
+          "value": "Yes"
+        },
+        {
+          "text": "No",
+          "value": "No"
+        }
+      ]
+    },
+    {
+      "label": "How many years experience do you have leading a team QA Engineers?",
+      "type": "text",
+      "required": true,
+      "current_value": "",
+      "llm_suggestion": "",
+      "profile_answer": "15",
+      "options": []
+    }
+  ],
+  "learned_action": null,
+  "screen_fingerprint": "c7994855fc2d3f60",
+  "chosen_button": "Review",
+  "field_overrides": {
+    "Yes": "Yes",
+    "No": "Yes",
+    "How many years hands on experience do you have with QA automation?": "15",
+    "Do you currently reside in the Tampa area for hybrid/onsite collaboration? Do you currently reside in the Tampa area for hybrid/onsite collaboration?": "No",
+    "How many years experience do you have leading a team QA Engineers?": "15"
+  }
+}

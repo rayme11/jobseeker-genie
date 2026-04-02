@@ -9,6 +9,7 @@ import streamlit as st
 from app.config import settings
 from app.core.job_searcher import DEFAULT_PLATFORMS, JobSearchConfig
 from app.db import repository as db
+from app.ui.easy_apply_review_panel import render_easy_apply_review_panel
 
 
 def _available_platform_labels() -> list[str]:
@@ -178,6 +179,27 @@ def render() -> None:
             "💡 No cover letter configured. Visit the **Cover Letter** page to generate one."
         )
 
+    review_llm_plan = st.checkbox(
+        "Pause and review Easy Apply LLM plan",
+        value=st.session_state.get("review_llm_plan", False),
+        help=(
+            "For LinkedIn Easy Apply, save each modal snapshot and LLM plan, "
+            "then wait for an approve/reject decision before continuing."
+        ),
+    )
+    st.session_state["review_llm_plan"] = review_llm_plan
+    if review_llm_plan and settings.playwright_headless:
+        st.warning(
+            "Review mode is enabled while Playwright is headless. You can still "
+            "approve or reject steps from the app using saved artifacts, but you "
+            "will not see the live browser screen."
+        )
+
+    if review_llm_plan:
+        st.divider()
+        render_easy_apply_review_panel()
+        st.divider()
+
     if bot_running:
         st.success("🟢 Bot is **running**.")
         last_run = st.session_state.get("bot_last_run", "N/A")
@@ -201,6 +223,8 @@ def render() -> None:
 
 
 def _build_config() -> JobSearchConfig:
+    from app.db import repository as db
+
     cl_active = st.session_state.get("cover_letter_active", False)
     cl_text = st.session_state.get("cover_letter_text", "")
 
@@ -236,6 +260,8 @@ def _build_config() -> JobSearchConfig:
         search_intent=intent_text,
         cover_letter_enabled=cl_active and bool(cl_text),
         cover_letter_text=cl_text,
+        application_profile=db.get_application_profile(),
+        review_llm_plan=st.session_state.get("review_llm_plan", False),
     )
 
 

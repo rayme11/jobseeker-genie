@@ -154,3 +154,73 @@ def generate_cover_letter(resume_text: str, job_description: str, company: str) 
     text = (response.choices[0].message.content or "").strip()
     logger.info("[OpenAI] generate_cover_letter done — %d chars", len(text))
     return text
+
+
+def plan_easy_apply_step(
+    step_snapshot: dict[str, Any],
+    application_profile: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Plan the next Easy Apply action from a structured modal snapshot.
+
+    Returns an empty dict when OpenAI is unavailable or the response cannot be
+    parsed. The caller should treat this as a best-effort assistant, not a
+    guaranteed controller.
+    """
+    if not settings.openai_api_key:
+        return {}
+
+    logger.info(
+        "[OpenAI] plan_easy_apply_step — model=%s, step=%s",
+        _get_model(),
+        step_snapshot.get("step"),
+    )
+    client = _get_client()
+
+    prompt = (
+        "You are assisting a browser automation agent with a LinkedIn Easy "
+        "Apply modal.\n\n"
+        "You will receive a structured snapshot of the visible modal. "
+        "Recommend the next safe action.\n\n"
+        "Rules:\n"
+        "- Only use information present in the modal snapshot and the saved "
+        "application profile.\n"
+        "- Prefer filling required visible fields before clicking a button.\n"
+        "- Never invent legal/work-authorization answers not present in the "
+        "application profile.\n"
+        "- Never suggest dismissing or closing the modal unless the snapshot "
+        "shows an unrecoverable error.\n"
+        "- Use exact visible button text when possible.\n"
+        "- Omit fields you are unsure about.\n\n"
+        "Return ONLY valid JSON with this shape:\n"
+        "{\n"
+        '  "summary": "short explanation",\n'
+        '  "field_answers": [\n'
+        '    {"field_label": "field label fragment", "value": "value to enter"}\n'
+        "  ],\n"
+        '  "primary_button": "exact button text or empty string",\n'
+        '  "confidence": "low|medium|high"\n'
+        "}\n\n"
+        f"APPLICATION_PROFILE:\n{json.dumps(application_profile or {}, ensure_ascii=True)[:3000]}\n\n"
+        f"MODAL_SNAPSHOT:\n{json.dumps(step_snapshot, ensure_ascii=True)[:12000]}"
+    )
+
+    try:
+        response = client.chat.completions.create(
+            model=_get_model(),
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.1,
+            max_tokens=900,
+        )
+        content = (response.choices[0].message.content or "{}").strip()
+        plan = json.loads(content)
+        if not isinstance(plan, dict):
+            return {}
+        logger.info(
+            "[OpenAI] plan_easy_apply_step done — button=%r confidence=%r",
+            plan.get("primary_button", ""),
+            plan.get("confidence", ""),
+        )
+        return plan
+    except Exception as exc:
+        logger.warning("[OpenAI] plan_easy_apply_step failed: %s", exc)
+        return {}

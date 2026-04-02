@@ -50,6 +50,12 @@ class JobSearchConfig:
     # Cover letter fields
     cover_letter_text: str = ""
     cover_letter_enabled: bool = False
+    # Structured answers for job-application screening questions.
+    # Persisted via the Settings page and consumed by site-specific bots.
+    application_profile: dict[str, Any] = field(default_factory=dict)
+    # When enabled, save the LLM Easy Apply plan and pause before acting.
+    # Intended for headed Playwright debugging / review sessions.
+    review_llm_plan: bool = False
 
     # ── Backward-compat properties (used by older callers) ───────────────────
     @property
@@ -136,8 +142,6 @@ def apply_approved_jobs(
     Returns the full updated list.
     """
     from app.automation.registry import get_bot_class
-    import time
-
     approved = [r for r in results if r.review_status == REVIEW_APPROVED]
     logger.info("Applying to %d approved job(s).", len(approved))
 

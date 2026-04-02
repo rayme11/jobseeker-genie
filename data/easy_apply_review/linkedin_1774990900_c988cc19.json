@@ -1,0 +1,50 @@
+{
+  "id": "linkedin_1774990900_c988cc19",
+  "status": "approved",
+  "platform": "linkedin",
+  "job_url": "https://www.linkedin.com/jobs/view/4381497604/?trackingId=HGAx3mThRDKNlCUhMZZ9Jw%3D%3D",
+  "created_at": "2026-03-31T21:01:40.148616+00:00",
+  "updated_at": "2026-03-31T21:01:52.480052+00:00",
+  "decision": "approved",
+  "step": 2,
+  "snapshot": {
+    "modal_title": "Apply to Confidential Jobs",
+    "progress_text": "",
+    "text": "Dialog content start. Apply to Confidential Jobs 50% Mark this job as a top choice (Optional) Applicants who let hirers know when a job is their top choice are 43% more likely to hear back. Applicants who let hirers know when a job is their top choice are 43% more likely to hear back. Mark job as a top choice You can mark 1 job as top choice this month Submitting this application won\u2019t change your LinkedIn profile. Application powered by LinkedIn. Help Center Back Next Dialog content end.",
+    "json_path": "logs/linkedin_easy_apply_step_02.json",
+    "html_path": "logs/linkedin_easy_apply_step_02.html",
+    "png_path": "logs/linkedin_easy_apply_step_02.png"
+  },
+  "plan": {},
+  "available_buttons": [
+    {
+      "text": "Help Center",
+      "disabled": false
+    },
+    {
+      "text": "Back",
+      "disabled": false
+    },
+    {
+      "text": "Next",
+      "disabled": false
+    }
+  ],
+  "available_fields": [
+    {
+      "label": "Mark job as a top choice",
+      "type": "checkbox",
+      "required": false,
+      "current_value": "on",
+      "llm_suggestion": "",
+      "profile_answer": "",
+      "options": []
+    }
+  ],
+  "learned_action": null,
+  "screen_fingerprint": "dd227bf7363e7ec9",
+  "chosen_button": "Next",
+  "field_overrides": {
+    "Mark job as a top choice": "on"
+  }
+}

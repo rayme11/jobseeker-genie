@@ -1,15 +1,24 @@
 # 🧞 JobSeeker Genie
 
 > **Automated job application assistant** — powered by Playwright, OpenAI, and Streamlit.  
-> Current version: **v0.2.0 — Learning Phase**
+> Current version: **v0.2.0 — Learning Phase**  
+> Author: [R. Maldonado](https://www.linkedin.com/in/rmaldonado)
 
 JobSeeker Genie finds relevant job postings on LinkedIn, Dice, and other platforms, scores them with AI against your intent, lets you review and approve before the bot applies, and learns from your feedback over time to keep improving its matching accuracy.
+
+> **⚠️ Educational Purpose Disclaimer**  
+> This project is built **strictly for educational and demonstration purposes**. It showcases how Playwright browser automation and Large Language Models (LLMs) can work together to learn over time — recognising form fields, making decisions, handling dropdowns and radio buttons, interpreting screen layouts, and incorporating user feedback to improve with each interaction.  
+>
+> **This project is not intended to circumvent, violate, or bypass the Terms of Service or usage policies of LinkedIn, Dice, or any other job search platform.** Users are solely responsible for ensuring their use of this software complies with all applicable platform policies and laws.  
+>
+> This is a **work in progress**. Everyone is welcome to **fork the project, contribute, and expand it** for their own learning and experimentation.
 
 ---
 
 ## Table of Contents
 
 - [Features](#features)
+- [Screenshot](#screenshot)
 - [Architecture](#architecture)
 - [Project Structure](#project-structure)
 - [Prerequisites](#prerequisites)
@@ -32,7 +41,7 @@ JobSeeker Genie finds relevant job postings on LinkedIn, Dice, and other platfor
 
 | Feature | Status | Notes |
 |---|---|---|
-| Streamlit UI (6 pages) | ✅ | Dashboard, Resume, Cover Letter, Job Search, Job Review, Settings |
+| Streamlit UI (7 pages) | ✅ | Dashboard, Resume, Cover Letter, Job Search, Job Review, Learning, Settings |
 | Resume upload (PDF / DOCX / TXT) | ✅ | Parsed with `pdfplumber` / `python-docx` |
 | AI resume enrichment | ✅ | OpenAI extracts summary + skills |
 | Natural-language job intent | ✅ | Plain-English description → structured search criteria |
@@ -52,44 +61,53 @@ JobSeeker Genie finds relevant job postings on LinkedIn, Dice, and other platfor
 | Docker support | ✅ | Dockerfile + docker-compose |
 | 12-factor configuration | ✅ | All config via env vars / `.env` |
 | Indeed / Glassdoor / ZipRecruiter | 🔜 | Credential slots already wired; bots in progress |
-| Multi-page Easy Apply automation | 🔜 | Complex multi-step forms |
+| Multi-page Easy Apply automation | ✅ | Interactive wizard with learning-over-time decisions |
+| Learning Dashboard | ✅ | Tracks fields discovered, buttons learned, scoring, and event timeline |
 | Application analytics dashboard | 🔜 | Charts, funnel, success rate |
 | Cloud deployment | 🔜 | AWS / GCP one-command deploy |
 
 ---
 
+## Screenshot
+
+<p align="center">
+  <img src="assets/jobseeker-genie-screenshot.png" alt="JobSeeker Genie — Job Review page" width="900" />
+</p>
+
+---
+
 ## Architecture
 
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│                     Streamlit UI  (app/main.py)                      │
-│  Dashboard │ Resume │ Cover Letter │ Job Search │ Job Review │ Settings│
-└────────────────────────────┬─────────────────────────────────────────┘
-                             │
-             ┌───────────────▼───────────────┐
-             │        Core Business Logic      │
-             │  resume_parser   scheduler      │
-             │  job_searcher (two-phase)        │
-             └────────┬───────────┬───────────┘
-                      │           │
-         ┌────────────▼──┐  ┌─────▼──────────────────┐
-         │   AI Module    │  │   Plugin Registry        │
-         │ openai_client  │  │   registry.py            │
-         │ job_intent.py  │  │  ┌─────────┬──────────┐ │
-         │ cover_letter   │  │  │linkedin │  dice    │ │
-         └────────────────┘  │  │  _bot   │  _bot    │ │
-                             │  └────┬────┴────┬─────┘ │
-                             └───────┼─────────┼────────┘
-                                     │         │
-                            ┌────────▼─────────▼───────┐
-                            │     Playwright (Chromium) │
-                            └──────────────────────────┘
-                                          │
-                             ┌────────────▼────────────┐
-                             │   SQLite  (data/)        │
-                             │  jobs  feedback  intents │
-                             │  learning_signals  platforms│
-                             └──────────────────────────┘
+```mermaid
+graph TD
+    subgraph UI["Streamlit UI — app/main.py"]
+        direction LR
+        P1[Dashboard] ~~~ P2[Resume] ~~~ P3[Cover Letter] ~~~ P4[Job Search] ~~~ P5[Job Review] ~~~ P6[Learning] ~~~ P7[Settings]
+    end
+
+    subgraph Core["Core Business Logic"]
+        resume_parser
+        job_searcher
+        scheduler
+        wizard_decisions
+    end
+
+    subgraph AI["AI Module"]
+        openai_client
+        job_intent
+        cover_letter
+    end
+
+    subgraph Plugins["Plugin Registry — registry.py"]
+        linkedin_bot
+        dice_bot
+    end
+
+    UI --> Core
+    Core --> AI
+    Core --> Plugins
+    Plugins --> PW["Playwright (Chromium)"]
+    PW --> DB["SQLite (data/) — jobs · feedback · intents · learning_signals/events · platforms · app_settings"]
 ```
 
 All configuration flows in from **environment variables** (12-factor). No secrets are ever committed to the repository.
@@ -441,6 +459,8 @@ pytest tests/test_config.py -v
 
 ## Contributing
 
+Contributions are welcome! This is an open educational project and everyone is free to fork, expand, and improve it.
+
 1. Fork the repo and create a feature branch.
 2. Run `bash scripts/setup.sh` to prepare your environment.
 3. Write tests for new features.
@@ -449,5 +469,11 @@ pytest tests/test_config.py -v
 
 ---
 
-> **Disclaimer:** Use responsibly and in compliance with each job platform's Terms of Service. Automated applications may violate some platforms' usage policies — review them before enabling the bot.
+## Author
+
+**R. Maldonado** — [LinkedIn](https://www.linkedin.com/in/rmaldonado)
+
+---
+
+> **Disclaimer:** This software is provided for **educational and demonstration purposes only**. It is not designed or intended to circumvent, violate, or bypass the Terms of Service or usage policies of LinkedIn, Dice, Indeed, or any other job search platform. Automated applications may violate some platforms' usage policies — review them before enabling the bot. Use responsibly and at your own risk.
 

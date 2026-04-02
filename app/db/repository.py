@@ -10,6 +10,7 @@ save_search_intent(raw_text, parsed)            -> int   (intent_id)
 save_job(job_result, intent_id=None)            -> int   (job_id)
 update_job_review(job_id, status, score, reason)-> None
 mark_job_applied(job_id, cl_submitted=False)    -> None
+mark_job_expired(job_id)                        -> None
 save_feedback(job_id, categories, free_text,
               sentiment='negative')             -> int   (feedback_id)
 get_all_jobs(limit=200)                         -> list[dict]
@@ -140,6 +141,19 @@ def mark_job_applied(job_id: int, cl_submitted: bool = False) -> None:
             "UPDATE jobs SET applied = 1, cover_letter_submitted = ?, "
             "applied_at = datetime('now') WHERE id = ?",
             (int(cl_submitted), job_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def mark_job_expired(job_id: int) -> None:
+    """Mark a job as expired / no longer accepting applications."""
+    conn = get_connection()
+    try:
+        conn.execute(
+            "UPDATE jobs SET expired = 1, expired_at = datetime('now') WHERE id = ?",
+            (job_id,),
         )
         conn.commit()
     finally:
@@ -397,6 +411,123 @@ def get_all_platforms() -> list[dict[str, Any]]:
             "SELECT name, label, enabled, notes, updated_at FROM platforms ORDER BY label"
         ).fetchall()
         return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+# ── App settings persistence ────────────────────────────────────────────────
+
+def get_application_profile() -> dict[str, Any]:
+    """Return the saved application profile JSON, or an empty dict."""
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT value_json FROM app_settings WHERE key = ?",
+            ("application_profile",),
+        ).fetchone()
+        if row and row["value_json"]:
+            return json.loads(row["value_json"])
+        return {}
+    finally:
+        conn.close()
+
+
+def save_application_profile(profile: dict[str, Any]) -> None:
+    """Upsert the application profile JSON blob."""
+    conn = get_connection()
+    try:
+        conn.execute(
+            """
+            INSERT INTO app_settings (key, value_json, updated_at)
+            VALUES (?, ?, datetime('now'))
+            ON CONFLICT(key) DO UPDATE SET
+                value_json = excluded.value_json,
+                updated_at = datetime('now')
+            """,
+            ("application_profile", json.dumps(profile)),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+# ── Learning Events ──────────────────────────────────────────────────────────
+
+def record_learning_event(
+    event_type: str,
+    *,
+    category: str | None = None,
+    element_label: str | None = None,
+    detail: str | None = None,
+    source: str = "bot",
+    platform: str | None = None,
+    job_id: int | None = None,
+) -> None:
+    """Insert a single learning event row."""
+    conn = get_connection()
+    try:
+        conn.execute(
+            """
+            INSERT INTO learning_events
+                (event_type, category, element_label, detail, source, platform, job_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (event_type, category, element_label, detail, source, platform, job_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_learning_stats() -> dict[str, Any]:
+    """Return aggregate stats for the learning dashboard."""
+    conn = get_connection()
+    try:
+        total = conn.execute("SELECT COUNT(*) FROM learning_events").fetchone()[0]
+
+        by_type = {}
+        for row in conn.execute(
+            "SELECT event_type, COUNT(*) AS cnt FROM learning_events GROUP BY event_type ORDER BY cnt DESC"
+        ):
+            by_type[row["event_type"]] = row["cnt"]
+
+        by_category = {}
+        for row in conn.execute(
+            "SELECT category, COUNT(*) AS cnt FROM learning_events WHERE category IS NOT NULL GROUP BY category ORDER BY cnt DESC"
+        ):
+            by_category[row["category"]] = row["cnt"]
+
+        by_platform = {}
+        for row in conn.execute(
+            "SELECT platform, COUNT(*) AS cnt FROM learning_events WHERE platform IS NOT NULL GROUP BY platform ORDER BY cnt DESC"
+        ):
+            by_platform[row["platform"]] = row["cnt"]
+
+        by_source = {}
+        for row in conn.execute(
+            "SELECT source, COUNT(*) AS cnt FROM learning_events GROUP BY source ORDER BY cnt DESC"
+        ):
+            by_source[row["source"]] = row["cnt"]
+
+        recent = []
+        for row in conn.execute(
+            "SELECT * FROM learning_events ORDER BY id DESC LIMIT 50"
+        ):
+            recent.append(dict(row))
+
+        unique_labels = conn.execute(
+            "SELECT COUNT(DISTINCT element_label) FROM learning_events WHERE element_label IS NOT NULL"
+        ).fetchone()[0]
+
+        return {
+            "total_events": total,
+            "by_type": by_type,
+            "by_category": by_category,
+            "by_platform": by_platform,
+            "by_source": by_source,
+            "unique_labels": unique_labels,
+            "recent": recent,
+        }
     finally:
         conn.close()
 
