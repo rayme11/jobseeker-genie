@@ -127,7 +127,7 @@ def update_job_review(
             fields.append("match_reasoning = ?")
             params.append(reasoning)
         params.append(job_id)
-        conn.execute(f"UPDATE jobs SET {', '.join(fields)} WHERE id = ?", params)
+        conn.execute(f"UPDATE jobs SET {', '.join(fields)} WHERE id = ?", params)  # nosec B608 — fields are hardcoded literals, not user input
         conn.commit()
     finally:
         conn.close()

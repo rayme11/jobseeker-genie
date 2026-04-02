@@ -183,6 +183,11 @@ cython_debug/
 uploads/
 tmp/
 logs/
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/easy_apply_review/
+data/wizard_decisions.json
 .streamlit/secrets.toml
 playwright-report/
 test-results/
